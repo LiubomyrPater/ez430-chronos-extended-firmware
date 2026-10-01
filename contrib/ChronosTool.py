@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 ###################################################################################################
 # ChronosTool.py
@@ -89,10 +89,10 @@ class CBMcmd():
         return bytearray( [0xff, self.opcode, self.len]  ) + bytearray( self.payload )
 
     def tostr( self ):
-        return str( self.tobytes() )
+        return bytes( self.tobytes() )
 
     def tohex( self ):
-        return self.tostr().encode('hex')
+        return self.tobytes().hex()
 
     def getitem( self ):
         return self.tobytes()
@@ -130,7 +130,7 @@ class CBMburst:
     def setmaxlen( cls, len ):
         cls.max_burst_len = len
         if opt.verbose:
-            print >> sys.stderr, "Maximum CBM burst length set to", hex( len )
+            print("Maximum CBM burst length set to", hex( len ), file=sys.stderr)
 
     def topayloads( self ):
         #Reshape each burst into payloads
@@ -189,18 +189,18 @@ class CBMdata:
                 input = src
         elif isinstance( src, list ):
             input = src
-        elif isinstance( src, bytearray ):
-            input = str( src )
+        elif isinstance( src, ( bytes, bytearray ) ):
+            input = src.decode( 'ascii' )
         else:
-            print >> sys.stderr, "ERROR: unable to handle argument to importtxt"
+            print("ERROR: unable to handle argument to importtxt", file=sys.stderr)
             sys.exit( 9 )
 
         # Flatten string by removing spaces and newlines
-        input = input.replace( ' ', '' ).replace( '\n', '' )
+        input = input.replace( ' ', '' ).replace( '\r', '' ).replace( '\n', '' )
 
         # Minimal sanity check
         if input[0] != '@' or input[-1] != 'q':
-            print >> sys.stderr, "ERROR: malformed import data"
+            print("ERROR: malformed import data", file=sys.stderr)
             sys.exit( 9 )
 
         # Remove first @ and final q and split into chunks
@@ -210,9 +210,9 @@ class CBMdata:
         for chunk in chunks:
             # First two bytes are address
             address = int( chunk[:4], 16 )
-            data = bytearray( chunk[4:].decode( 'hex' ) )
+            data = bytearray.fromhex( chunk[4:] )
             if opt.verbose:
-                print >> sys.stderr, "Chunk at address @" + hex(address) + ", length", len(data)
+                print("Chunk at address @" + hex(address) + ", length", len(data), file=sys.stderr)
             self.chunks.append( CBMchunk( address, data ) )
 
     def tochunks( self ):
@@ -224,7 +224,7 @@ class CBM:
 
     def __init__( self, device_name ):
         if opt.verbose:
-            print >> sys.stderr, 'Using Chronos Base Module on', device_name
+            print('Using Chronos Base Module on', device_name, file=sys.stderr)
         #opt will be decomissioned by the time __del__ is called
         self.optverbose = opt.verbose
         self.device = serial.Serial( device_name, 115200, timeout = 1 )
@@ -240,21 +240,24 @@ class CBM:
 
     def __del__( self ):
         if self.optverbose:
-            print >> sys.stderr, 'Closing Chronos Base Module at', self.device.port
+            print('Closing Chronos Base Module at', self.device.port, file=sys.stderr)
         #self.reset()
-        self.device.close
+        self.device.close()
 
     def send( self, cmd ):
         self.device.write( cmd.tostr() )
         time.sleep( 0.015 )
         if opt.verbose:
-            print >> sys.stderr, 'SENT:', cmd.tohex()
+            print('SENT:', cmd.tohex(), file=sys.stderr)
         response = bytearray( self.device.read( 3 ) )
+        if len( response ) < 3:
+            print("ERROR: no response from Base Module (got %d bytes)" % len( response ), file=sys.stderr)
+            sys.exit( 8 )
         if response[2] > 3:
             response += bytearray( self.device.read( response[2]-3 ) )
         self.response = CBMcmd( response[1], response[3:] )
         if opt.verbose:
-            print >> sys.stderr, 'RECV:', self.response.tohex()
+            print('RECV:', self.response.tohex(), file=sys.stderr)
         return self.response
 
     def sendcmd( self, opcode, payload=[] ):
@@ -402,11 +405,11 @@ class CBM:
 
     def spl_sync( self, dt=[], celsius=0, meters=0 ):
         self.spl_start()
-        raw_input("Ready to sync. Set your watch in sync mode and press enter.")
+        input("Ready to sync. Set your watch in sync mode and press enter.")
         time.sleep(2)
         if not dt:
             dt = datetime.datetime.now()
-        print "Syncing Time %s, Temp %s C, and altitude %s m)" % (str(dt), str(celsius), str(meters))
+        print("Syncing Time %s, Temp %s C, and altitude %s m)" % (str(dt), str(celsius), str(meters)))
 
         payload = bytearray( 0x13 )
         payload[0x00] = 0x03
@@ -427,7 +430,7 @@ class CBM:
         self.sendcmd( 0x31, payload ) #BM_SYNC_SendCommand
         time.sleep( 2 )
         self.spl_stop()
-        print "Synced!"
+        print("Synced!")
 
     def transmitburst( self, data ):
         self.wbsl_start()
@@ -454,7 +457,7 @@ class CBM:
                         burstlist = burstlist[1:]
                     else:
                         if opt.verbose:
-                            print >> sys.stderr, "WARNING: Burstlist underflow"
+                            print("WARNING: Burstlist underflow", file=sys.stderr)
                         time.sleep(0.05)
                 else:           #WBSL_COMPLETE
                     done = 1
@@ -649,17 +652,17 @@ B6 27 3D 40 6C 1E 5C 43 80 00 78 25 B2 B0 20 00
 30 1D 
 q""")
         data = CBMdata()
-        print "Reading firmware file"
+        print("Reading firmware file")
         data.importtxt( txtdata )
 
-        raw_input("Hit enter to start update process. (or Ctrl+C to exit)")
+        input("Hit enter to start update process. (or Ctrl+C to exit)")
 
-        print "Ready to update. Set your watch in  rfbsl \"open\" mode."
+        print("Ready to update. Set your watch in  rfbsl \"open\" mode.")
         self.transmitburst( updater )
-        print "Sending new firmware.."
+        print("Sending new firmware..")
         self.transmitburst( data )
         time.sleep( 1 )
-        print "Done!"
+        print("Done!")
 
 ###################################################################################################
 # main
@@ -688,7 +691,7 @@ parser.add_option( "-v", "--verbose", action="store_true", dest="verbose", defau
 
 #Command must be given
 if len( args ) == 0:
-    print >> sys.stderr, "ERROR: you must specify a command"
+    print("ERROR: you must specify a command", file=sys.stderr)
     parser.print_help()
     sys.exit( 5 )
 
@@ -701,17 +704,17 @@ if not opt.device:
             break
 #Check for device
 if (not opt.device) or (not os.path.exists( opt.device )):
-    print >> sys.stderr, "ERROR: no Base Module device found, please specify as option"
+    print("ERROR: no Base Module device found, please specify as option", file=sys.stderr)
     sys.exit( 6 )
 
 command = args[0]
 if command == "rfbsl":
     if len( args ) < 2:
-            print >> sys.stderr, "ERROR: rfbsl requires file name as argument"
+            print("ERROR: rfbsl requires file name as argument", file=sys.stderr)
             sys.exit( 5 )
     file = args[1]
     if not os.path.isfile( file ):
-        print >> sys.stderr, "ERROR: cannot open", file
+        print("ERROR: cannot open", file, file=sys.stderr)
         sys.exit( 7 )
     bm = CBM( opt.device )
     bm.wbsl_download( file )
@@ -726,11 +729,11 @@ elif command == "sync":
     bm.spl_sync(celsius=temp, meters=alt)
 elif command == "prg":
     if len( args ) < 2:
-            print >> sys.stderr, "ERROR: prg requires file name as argument"
+            print("ERROR: prg requires file name as argument", file=sys.stderr)
             sys.exit( 5 )
     file = args[1]
     if not os.path.isfile( file ):
-        print >> sys.stderr, "ERROR: cannot open", file
+        print("ERROR: cannot open", file, file=sys.stderr)
         sys.exit( 7 )
     temp = 0
     alt = 0
@@ -747,8 +750,8 @@ elif command == "accel":
         while True:
                 data = bm.spl_getaccel()
                 if data[0]:
-                        print str( data[1] ) + " " + str( data[2] ) + " " + str( data[3] )
+                        print(str( data[1] ) + " " + str( data[2] ) + " " + str( data[3] ))
 else:
-    print >> sys.stderr, "ERROR: invalid command:", command
+    print("ERROR: invalid command:", command, file=sys.stderr)
     sys.exit( 4 )
 

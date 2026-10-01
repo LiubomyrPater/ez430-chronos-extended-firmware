@@ -156,39 +156,48 @@ else()
         ${openchronos_binary_filename}
   )
 
-  # generate ti-txt with srec_cat
+  # generate ti-txt with srec_cat, or with a python fallback if not available
+  set(openchronos_txt_filename "openchronos.txt")
   find_program(srecord_executable "srec_cat")
-  if(NOT srecord_executable)
-    message(WARNING "srec_cat not found")
+  if(srecord_executable)
+    set(ti_txt_command
+        ${srecord_executable}
+        ${openchronos_hex_filename} -intel
+        -Output ${openchronos_txt_filename} -ti_txt
+    )
   else()
-    set(openchronos_txt_filename "openchronos.txt")
-    add_custom_command(
-        OUTPUT
-          ${openchronos_txt_filename}
-        COMMAND
-          ${srecord_executable}
-          ${openchronos_hex_filename} -intel
-          -Output ${openchronos_txt_filename} -ti_txt
-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-        DEPENDS
-          ${openchronos_hex_filename}
-    )
-    add_custom_target(
-        ti-txt
-        DEPENDS
-          ${openchronos_txt_filename}
-    )
-    add_custom_target(
-        radio-install
-        COMMAND
-          ${PYTHON_EXECUTABLE}
-          ${CMAKE_CURRENT_SOURCE_DIR}/contrib/ChronosTool.py
-          rfbsl ${openchronos_txt_filename}
-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-        DEPENDS
-          ${openchronos_txt_filename}
+    message(STATUS "srec_cat not found: using tools/ihex2titxt.py for ti-txt")
+    set(ti_txt_command
+        ${PYTHON_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tools/ihex2titxt.py
+        ${openchronos_hex_filename} ${openchronos_txt_filename}
     )
   endif()
+  add_custom_command(
+      OUTPUT
+        ${openchronos_txt_filename}
+      COMMAND
+        ${ti_txt_command}
+      WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+      DEPENDS
+        ${openchronos_hex_filename}
+  )
+  add_custom_target(
+      ti-txt
+      DEPENDS
+        ${openchronos_txt_filename}
+  )
+  add_custom_target(
+      radio-install
+      COMMAND
+        ${PYTHON_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/contrib/ChronosTool.py
+        rfbsl ${openchronos_txt_filename}
+      WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+      DEPENDS
+        ${openchronos_txt_filename}
+      USES_TERMINAL
+  )
 endif()
 
 find_program(mspdebug_executable "mspdebug")

@@ -58,7 +58,8 @@ static uint8_t silent_until_release = 0xff;
 static void callback_20Hz()
 {
     static uint8_t last_state;
-    uint8_t buttons = P2IN & ALL_BUTTONS;
+    /* ignore pins driven as outputs (e.g. BL pin while backlight is on) */
+    uint8_t buttons = P2IN & ALL_BUTTONS & ~P2DIR;
 
     ports_down_btns |= ((last_state ^ buttons) & buttons) & silent_until_release;
     /* (buttons that changed) */

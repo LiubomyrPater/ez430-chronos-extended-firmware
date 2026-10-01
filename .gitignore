@@ -18,6 +18,7 @@ config.h
 doc/
 modinit.c
 openchronos.elf
+openchronos.hex
 openchronos.txt
 output.map
 modules/githash.h

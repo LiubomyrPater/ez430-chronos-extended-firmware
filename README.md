@@ -41,11 +41,13 @@ Prerequisites
 * mspdebug
 * python 3
 * python-urwid
+* python-pyserial (for wireless flashing)
+* srecord (optional, a python fallback is used if srec_cat is not found)
 
 Compilation
 -----------
 
-* ```MSP430_TI=/opt/msp430-ti/ cmake .```
+* ```MSP430_TI=/opt/msp430-ti/ cmake .``` (or ```MSP430_TI=/usr cmake .``` for a distribution packaged msp430-elf-gcc)
 * ```make config```
 * ```make```
 
