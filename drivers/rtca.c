@@ -64,20 +64,39 @@ void rtca_init(void)
     rtca_time.sec = 59; // So we can see the watch is working after reset
 
 #ifdef CONFIG_RTC_IRQ
-    /* Enable calendar mode (date/time registers are automatically reset)
-    and enable read ready interrupts
-    and set time event interrupts at each minute
-    also enable alarm interrupts */
-    RTCCTL01 |= RTCMODE | RTCRDYIE | RTCAIE;
+#ifdef CONFIG_RTC_SET_ON_FLASH
+    /* RTC already running in calendar mode: it was started by the boot
+       code with the time of flashing, keep it */
+    if ((RTCCTL01 & (RTCMODE | RTCHOLD)) == RTCMODE) {
+        while (!(RTCCTL01 & RTCRDY));
 
-    RTCSEC = rtca_time.sec;
-    RTCMIN = rtca_time.min;
-    RTCHOUR = rtca_time.hour;
-    RTCDAY = rtca_time.day;
-    RTCDOW = rtca_time.dow;
-    RTCMON = rtca_time.mon;
-    RTCYEARL = rtca_time.year & 0xff;
-    RTCYEARH = rtca_time.year >> 8;
+        rtca_time.sec = RTCSEC;
+        rtca_time.min = RTCMIN;
+        rtca_time.hour = RTCHOUR;
+        rtca_time.day = RTCDAY;
+        rtca_time.dow = RTCDOW;
+        rtca_time.mon = RTCMON;
+        rtca_time.year = RTCYEARL | (RTCYEARH << 8);
+
+        RTCCTL01 |= RTCRDYIE | RTCAIE;
+    } else
+#endif
+    {
+        /* Enable calendar mode (date/time registers are automatically reset)
+        and enable read ready interrupts
+        and set time event interrupts at each minute
+        also enable alarm interrupts */
+        RTCCTL01 |= RTCMODE | RTCRDYIE | RTCAIE;
+
+        RTCSEC = rtca_time.sec;
+        RTCMIN = rtca_time.min;
+        RTCHOUR = rtca_time.hour;
+        RTCDAY = rtca_time.day;
+        RTCDOW = rtca_time.dow;
+        RTCMON = rtca_time.mon;
+        RTCYEARL = rtca_time.year & 0xff;
+        RTCYEARH = rtca_time.year >> 8;
+    }
 
     /* Enable the RTC */
     rtca_start();

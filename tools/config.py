@@ -75,6 +75,14 @@ DATA["CONFIG_RTC_DST_ZONE"] = {
 
 # TIMER0 DRIVER ##############################################################
 
+DATA["CONFIG_RTC_SET_ON_FLASH"] = {
+    "name": "Set time when flashing over radio",
+    "default": True,
+    'depends': [ 'CONFIG_RTC_IRQ' ],
+    "help": "make radio-install stores the computer's local date and time in the firmware, which is applied once on the first boot after flashing",
+}
+
+
 DATA["TEXT_TIMER"] = {
     "name": "Timer0 driver",
     "type": "info",

@@ -172,6 +172,29 @@ class CBMchunk:
         return bursts
 
 ###################################################################################################
+class CBMtimechunk( CBMchunk ):
+    "Chunk holding the firmware's flash_time block (see boot.c), filled in right before sending"
+
+    magic = b"OCRFTIME"
+    size = 18       # magic[8], year[2], mon, day, dow, hour, min, sec, applied[2]
+
+    def tobursts( self ):
+        bursts = CBMchunk.tobursts( self )
+        if len( bursts ) != 1:
+            print("ERROR: flash time chunk does not fit into one burst", file=sys.stderr)
+            sys.exit( 9 )
+        bursts[0].flash_time = True
+        return bursts
+
+    @staticmethod
+    def fill( burst ):
+        t = datetime.datetime.fromtimestamp( round( time.time() ) + opt.time_offset )
+        # burst data: address[2], magic[8], then the time fields
+        burst.data[10:18] = bytearray( [ t.year & 0xff, t.year >> 8, t.month, t.day,
+            ( t.weekday() + 1 ) % 7, t.hour, t.minute, t.second ] )
+        print("Setting watch time to", t.strftime( "%Y-%m-%d %H:%M:%S" ))
+
+###################################################################################################
 class CBMdata:
     "Class for Chronos Base Module chunked data"
 
@@ -217,6 +240,25 @@ class CBMdata:
 
     def tochunks( self ):
         return self.chunks
+
+    def split_flash_time( self ):
+        # Put the flash time block into its own chunk, which gets filled in
+        # right before sending. The firmware places it at the top of flash,
+        # so it is sent after the code, just before the interrupt vectors.
+        # (The RF updater ignores a block sent last, after the vectors.)
+        for i, chunk in enumerate( self.chunks ):
+            pos = chunk.data.find( CBMtimechunk.magic )
+            if pos < 0:
+                continue
+            end = pos + CBMtimechunk.size
+            parts = [ CBMchunk( chunk.address, chunk.data[:pos] ),
+                      CBMtimechunk( chunk.address + pos, chunk.data[pos:end] ),
+                      CBMchunk( chunk.address + end, chunk.data[end:] ) ]
+            self.chunks[i:i+1] = [ part for part in parts if part.data ]
+            if opt.verbose:
+                print("Flash time block at address @" + hex(chunk.address + pos), file=sys.stderr)
+            return True
+        return False
 
 ###################################################################################################
 class CBM:
@@ -453,6 +495,8 @@ class CBM:
                     self.sendburstheader( burstlist )
                 elif status == 8:   #WBSL_WAITFORDATA
                     if burstlist:
+                        if getattr( burstlist[0], 'flash_time', False ):
+                            CBMtimechunk.fill( burstlist[0] )
                         self.sendburst( burstlist[0] )
                         burstlist = burstlist[1:]
                     else:
@@ -654,6 +698,8 @@ q""")
         data = CBMdata()
         print("Reading firmware file")
         data.importtxt( txtdata )
+        if opt.settime and not data.split_flash_time():
+            print("Firmware has no flash time block (CONFIG_RTC_SET_ON_FLASH), time will not be set")
 
         input("Hit enter to start update process. (or Ctrl+C to exit)")
 
@@ -686,6 +732,10 @@ parser.add_option( "-r", "--raw", action="store_true", dest="raw", default=False
         help="output raw sensor data" )
 parser.add_option( "-v", "--verbose", action="store_true", dest="verbose", default=False,
         help="show CBM communication" )
+parser.add_option( "-T", "--no-time", action="store_false", dest="settime", default=True,
+        help="rfbsl: do not set the watch time to the computer's local time" )
+parser.add_option( "--time-offset", type="int", dest="time_offset", default=1, metavar="SECONDS",
+        help="rfbsl: seconds added to the time sent, to cover the watch's reboot (default 1)" )
 
 (opt, args) = parser.parse_args()
 

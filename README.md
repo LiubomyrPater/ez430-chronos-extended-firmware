@@ -86,6 +86,11 @@ make radio-install
 
 6) Press any button except DOWN and you should be up and running the new firmware.
 
+With CONFIG_RTC_SET_ON_FLASH enabled (default), the watch is set to the
+computer's local date and time on the first boot after flashing. Use
+```contrib/ChronosTool.py --no-time``` to skip this, or ```--time-offset```
+to adjust for a constant lag.
+
 Boot Menu
 ---------
 

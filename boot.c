@@ -45,6 +45,70 @@
 #define ALL_BUTTONS         0x1F
 #define PORTS_BTN_DOWN_PIN (BIT0)
 
+#ifdef CONFIG_RTC_SET_ON_FLASH
+/* Date and time of flashing. contrib/ChronosTool.py finds this structure by
+   its magic and fills in the time right before sending it. It is placed in
+   its own section at the top of flash (see CMakeLists.txt), so it is sent
+   after all code, just before the interrupt vectors. When flashed by other
+   means the fields stay 0xff. */
+struct flash_time {
+    char magic[8];
+    uint16_t year;
+    uint8_t mon;
+    uint8_t day;
+    uint8_t dow;
+    uint8_t hour;
+    uint8_t min;
+    uint8_t sec;
+    uint16_t applied;   /* 0xffff until the time has been applied once */
+};
+
+static const struct flash_time flash_time
+    __attribute__((used, aligned(2), section(".flash_time"))) = {
+    .magic = { 'O', 'C', 'R', 'F', 'T', 'I', 'M', 'E' },
+    .year = 0xffff,
+    .mon = 0xff,
+    .day = 0xff,
+    .dow = 0xff,
+    .hour = 0xff,
+    .min = 0xff,
+    .sec = 0xff,
+    .applied = 0xffff,
+};
+
+/* Start the RTC with the time of flashing, only on the first boot after
+   flashing. rtca_init() keeps the RTC running if it was started here. */
+static void apply_flash_time(void)
+{
+    /* volatile: the contents are patched after compilation */
+    volatile struct flash_time *ft = (volatile struct flash_time *)&flash_time;
+
+    if (ft->year == 0xffff || ft->applied != 0xffff)
+        return;
+
+    /* calendar mode (resets the time registers), hold */
+    RTCCTL01 = RTCMODE | RTCHOLD;
+
+    RTCSEC = ft->sec;
+    RTCMIN = ft->min;
+    RTCHOUR = ft->hour;
+    RTCDAY = ft->day;
+    RTCDOW = ft->dow;
+    RTCMON = ft->mon;
+    RTCYEARL = ft->year & 0xff;
+    RTCYEARH = ft->year >> 8;
+
+    RTCCTL01 &= ~RTCHOLD;
+
+    /* mark as applied, flash bits can be cleared without erasing */
+    FCTL3 = FWKEY;
+    FCTL1 = FWKEY | WRT;
+    ft->applied = 0;
+    FCTL1 = FWKEY;
+    FCTL3 = FWKEY | LOCK;
+}
+#endif
+
 
 void initialize_aclk()
 {
@@ -174,6 +238,11 @@ static void crt_0042(void)
 
     /* Configure CPU clock for 12MHz */
     initialize_cpu_12mhz();
+
+#ifdef CONFIG_RTC_SET_ON_FLASH
+    /* Set time of flashing (RTC runs from ACLK, which is stable now) */
+    apply_flash_time();
+#endif
 
     /* Configure buttons for input */
     initialize_buttons();

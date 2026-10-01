@@ -105,6 +105,11 @@ add_executable(${openchronos_binary_filename} ${source_files})
 target_include_directories(${openchronos_binary_filename} PRIVATE .)
 target_link_libraries(${openchronos_binary_filename} m)
 
+# flash_time block of boot.c (CONFIG_RTC_SET_ON_FLASH) at the top of flash,
+# right below the interrupt vectors at 0xff80
+target_link_options(${openchronos_binary_filename} PRIVATE
+    -Wl,--section-start=.flash_time=0xff6e)
+
 add_custom_command(TARGET ${openchronos_binary_filename} POST_BUILD
   COMMAND
     ${CMAKE_SIZE} "${openchronos_binary_filename}"
