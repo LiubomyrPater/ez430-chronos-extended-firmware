@@ -233,6 +233,11 @@ void menu_timeout_poll(void) {
     }
 }
 
+uint8_t menu_is_active(void)
+{
+    return menumode.enabled || menu_editmode.enabled;
+}
+
 void menu_check_buttons(void)
 {
     if (menu_editmode.enabled) {

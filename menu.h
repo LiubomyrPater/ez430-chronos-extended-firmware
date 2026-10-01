@@ -105,4 +105,9 @@ struct menu {
 void menu_check_buttons(void);
 void menu_timeout_poll(void);
 
+/*!
+    \brief Returns non-zero while the menu or edit mode is active.
+*/
+uint8_t menu_is_active(void);
+
 #endif /* __MENU_H__ */

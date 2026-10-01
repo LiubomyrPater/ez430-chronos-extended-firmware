@@ -21,13 +21,32 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 **/
 
+#include "openchronos.h"
 #include "messagebus.h"
+#include "menu.h"
 #include "drivers/ports.h"
 
 static uint8_t backlight_sec = 0;
+#ifdef CONFIG_MOD_BACKLIGHT_MENU
+static uint8_t backlight_idle_sec = 0;
+#endif
 
 static void backlight_timer(enum sys_message msg)
 {
+#ifdef CONFIG_MOD_BACKLIGHT_MENU
+	/* keep the backlight on while in menu or edit mode, and for at
+	   least CONFIG_MOD_BACKLIGHT_MENU_LINGER seconds after leaving it.
+	   Some edit modes never time out, so switch off anyway if no button
+	   was pressed for CONFIG_MOD_BACKLIGHT_MENU_IDLE seconds. */
+	if (menu_is_active()) {
+		if (++backlight_idle_sec < CONFIG_MOD_BACKLIGHT_MENU_IDLE) {
+			backlight_sec = CONFIG_MOD_BACKLIGHT_MENU_LINGER + 1;
+			return;
+		}
+		backlight_sec = 1;
+	}
+#endif
+
 	if (--backlight_sec == 0) {
 		sys_messagebus_unregister(&backlight_timer, SYS_MSG_RTC_SECOND);
 		P2OUT &= ~PORTS_BTN_BL_PIN;
@@ -37,6 +56,10 @@ static void backlight_timer(enum sys_message msg)
 
 static void backlight_button(enum sys_message msg)
 {
+#ifdef CONFIG_MOD_BACKLIGHT_MENU
+	backlight_idle_sec = 0;
+#endif
+
 	if (backlight_sec == 0 && ports_button_pressed_peek(PORTS_BTN_BL_PIN, 0)) {
 		sys_messagebus_register(&backlight_timer, SYS_MSG_RTC_SECOND);
 		P2OUT |= PORTS_BTN_BL_PIN;
