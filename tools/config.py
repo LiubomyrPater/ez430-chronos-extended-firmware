@@ -77,7 +77,23 @@ DATA["CONFIG_RTC_DST_ZONE"] = {
     "type": "text",
     "default": 1,
     'depends': [ 'CONFIG_RTC_DST' ],
-    "help": "DST Zone: 1=DST_US, 2=DST_MEX, 3=DST_BRZ, 4=DST_EU, 5=DST_AUS, 6=DST_NZ"
+    "help": "DST Zone: 1=DST_US, 2=DST_MEX, 3=DST_BRZ, 4=DST_EU (also Ukraine), 5=DST_AUS, 6=DST_NZ"
+}
+
+DATA["CONFIG_RTC_DST_HOUR_SPRING"] = {
+    "name": "DST: local hour of the switch in spring",
+    "type": "text",
+    "default": 2,
+    'depends': [ 'CONFIG_RTC_DST' ],
+    "help": "Hour (standard time) at which the clock jumps forward one hour. US 2, UK 1, Central Europe 2, Ukraine (EET) 3"
+}
+
+DATA["CONFIG_RTC_DST_HOUR_FALL"] = {
+    "name": "DST: local hour of the switch in autumn",
+    "type": "text",
+    "default": 2,
+    'depends': [ 'CONFIG_RTC_DST' ],
+    "help": "Hour (daylight saving time) at which the clock goes back one hour. US 2, UK 2, Central Europe 3, Ukraine (EET) 4"
 }
 
 # TIMER0 DRIVER ##############################################################

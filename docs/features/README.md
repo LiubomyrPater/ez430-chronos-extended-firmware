@@ -8,3 +8,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Time on flashing](time-on-flash.md) | `make radio-install` sets the computer's date and time |
 | [Backlight](backlight.md) | stays on in menu and edit modes; BL/STAR button fix |
 | [Altimeter](altimeter.md) | relative altimeter and air pressure (hPa / mmHg) |
+| [Daylight saving time](daylight-saving-time.md) | configurable switch hours, e.g. Ukraine 03:00 / 04:00 |

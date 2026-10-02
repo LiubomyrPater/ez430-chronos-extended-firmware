@@ -35,6 +35,16 @@
 
 #include "rtc_dst.h"
 
+/* local hour at which the clock jumps forward in spring (standard time) and
+   back in autumn (daylight saving time); the US switch at 2:00 both ways,
+   the EU at 01:00 UTC, e.g. Ukraine (EET) 3:00 -> 4:00 and 4:00 -> 3:00 */
+#ifndef CONFIG_RTC_DST_HOUR_SPRING
+#define CONFIG_RTC_DST_HOUR_SPRING 2
+#endif
+#ifndef CONFIG_RTC_DST_HOUR_FALL
+#define CONFIG_RTC_DST_HOUR_FALL 2
+#endif
+
 /* "private" functions */
 uint8_t rtc_dst_isDateInDST(uint8_t month, uint8_t day, uint8_t hour);
 
@@ -59,23 +69,22 @@ void rtc_dst_init(void)
 /******************************************************************************/
 void rtc_dst_hourly_update(void)
 {
-    if (rtca_time.hour == 2) {
-        /* time changes always occur at 2AM */
-        if (rtc_dst_state == RTC_DST_STATE_ST) {
-            if (rtca_time.mon == rtc_dst_dates[0].month && rtca_time.day == rtc_dst_dates[0].day) {
-                /* spring forward */
-                rtc_dst_state = RTC_DST_STATE_DST;
-                rtca_time.hour++;
-                rtca_set_time();
-            }
-        } else {
-            /* rtc_dst_state == RTC_DST_STATE_DST */
-            if (rtca_time.mon == rtc_dst_dates[1].month && rtca_time.day == rtc_dst_dates[1].day) {
-                /* fall back */
-                rtc_dst_state = RTC_DST_STATE_ST;
-                rtca_time.hour--;
-                rtca_set_time();
-            }
+    if (rtc_dst_state == RTC_DST_STATE_ST) {
+        if (rtca_time.hour == CONFIG_RTC_DST_HOUR_SPRING &&
+            rtca_time.mon == rtc_dst_dates[0].month && rtca_time.day == rtc_dst_dates[0].day) {
+            /* spring forward */
+            rtc_dst_state = RTC_DST_STATE_DST;
+            rtca_time.hour++;
+            rtca_set_time();
+        }
+    } else {
+        /* rtc_dst_state == RTC_DST_STATE_DST */
+        if (rtca_time.hour == CONFIG_RTC_DST_HOUR_FALL &&
+            rtca_time.mon == rtc_dst_dates[1].month && rtca_time.day == rtc_dst_dates[1].day) {
+            /* fall back */
+            rtc_dst_state = RTC_DST_STATE_ST;
+            rtca_time.hour--;
+            rtca_set_time();
         }
     }
 }
@@ -142,20 +151,21 @@ void rtc_dst_calculate_dates(uint16_t year, uint8_t month, uint8_t day, uint8_t 
 /* Figure out if the specified hour on the specified day is within the DST range */
 uint8_t rtc_dst_isDateInDST(uint8_t month, uint8_t day, uint8_t hour)
 {
-    /* clip hour to a single digit since we only care which side of 2AM it is */
-    /* and we're going to do comparisons via a MMDDH integer in 16 bits */
+    /* clip hour to a single digit since we only care which side of the
+       switch hour it is, and we're going to do comparisons via a MMDDH
+       integer in 16 bits */
     if (hour > 9) hour = 9;
 
     if (rtc_dst_dates[0].month < rtc_dst_dates[1].month) {
         /* Northern hemisphere */
         return
-            ((DSTNUM(month, day, hour) >= DSTNUM(rtc_dst_dates[0].month, rtc_dst_dates[0].day, 2)) &&
-             (DSTNUM(month, day, hour) < DSTNUM(rtc_dst_dates[1].month, rtc_dst_dates[1].day, 2)));
+            ((DSTNUM(month, day, hour) >= DSTNUM(rtc_dst_dates[0].month, rtc_dst_dates[0].day, CONFIG_RTC_DST_HOUR_SPRING)) &&
+             (DSTNUM(month, day, hour) < DSTNUM(rtc_dst_dates[1].month, rtc_dst_dates[1].day, CONFIG_RTC_DST_HOUR_FALL)));
     } else {
         /* Southern hemisphere */
         return (!(
-                ((DSTNUM(month, day, hour) >= DSTNUM(rtc_dst_dates[1].month, rtc_dst_dates[1].day,2)) &&
-                 (DSTNUM(month, day, hour) < DSTNUM(rtc_dst_dates[0].month, rtc_dst_dates[0].day,2)))));
+                ((DSTNUM(month, day, hour) >= DSTNUM(rtc_dst_dates[1].month, rtc_dst_dates[1].day, CONFIG_RTC_DST_HOUR_FALL)) &&
+                 (DSTNUM(month, day, hour) < DSTNUM(rtc_dst_dates[0].month, rtc_dst_dates[0].day, CONFIG_RTC_DST_HOUR_SPRING)))));
     }
 }
 
