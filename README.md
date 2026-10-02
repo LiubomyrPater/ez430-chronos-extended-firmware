@@ -96,8 +96,9 @@ With CONFIG_RTC_SET_ON_FLASH enabled (default), the watch is set to the
 computer's local date and time on the first boot after flashing, see
 [docs/features/time-on-flash.md](docs/features/time-on-flash.md).
 
-Shortcut: on the RESET menu entry hold DOWN and press # to reboot straight
-into RFBSL.
+Side effect (not a separate feature): holding DOWN while pressing # on the
+RESET menu entry reboots straight into RFBSL, because the boot code sees
+DOWN still held.
 
 Boot Menu
 ---------
