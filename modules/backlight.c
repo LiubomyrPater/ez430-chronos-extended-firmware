@@ -29,16 +29,31 @@
 static uint8_t backlight_sec = 0;
 #ifdef CONFIG_MOD_BACKLIGHT_MENU
 static uint8_t backlight_idle_sec = 0;
+
+#ifdef CONFIG_MOD_CLOCK
+uint8_t clock_is_active(void);
+#endif
+
+/* keep the backlight on anywhere except on the clock screen: in the menu,
+   in edit modes and in all other modules (without the clock module: only
+   in the menu and edit modes) */
+static uint8_t backlight_keep_on(void)
+{
+#ifdef CONFIG_MOD_CLOCK
+	return menu_is_active() || !clock_is_active();
+#else
+	return menu_is_active();
+#endif
+}
 #endif
 
 static void backlight_timer(enum sys_message msg)
 {
 #ifdef CONFIG_MOD_BACKLIGHT_MENU
-	/* keep the backlight on while in menu or edit mode, and for at
-	   least CONFIG_MOD_BACKLIGHT_MENU_LINGER seconds after leaving it.
-	   Some edit modes never time out, so switch off anyway if no button
-	   was pressed for CONFIG_MOD_BACKLIGHT_MENU_IDLE seconds. */
-	if (menu_is_active()) {
+	/* keep the backlight on until back on the clock screen, then for
+	   CONFIG_MOD_BACKLIGHT_MENU_LINGER more seconds. Switch off anyway if
+	   no button was pressed for CONFIG_MOD_BACKLIGHT_MENU_IDLE seconds. */
+	if (backlight_keep_on()) {
 		if (++backlight_idle_sec < CONFIG_MOD_BACKLIGHT_MENU_IDLE) {
 			backlight_sec = CONFIG_MOD_BACKLIGHT_MENU_LINGER + 1;
 			return;
