@@ -331,8 +331,17 @@ static void edit_activate()
 }
 
 /************************ menu callbacks **********************************/
+static uint8_t clock_active;
+
+/* used by other modules to show status icons only on the clock screen */
+uint8_t clock_is_active(void)
+{
+    return clock_active;
+}
+
 static void clock_activated()
 {
+    clock_active = 1;
     register_events();
 
     /* create three screens, the first is always the active one */
@@ -346,6 +355,7 @@ static void clock_activated()
 
 static void clock_deactivated()
 {
+    clock_active = 0;
     unregister_events();
 
     /* destroy virtual screens */

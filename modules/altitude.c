@@ -21,350 +21,212 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 **/
 
+/*
+ Relative altimeter.
+
+ Line 1: altitude in metres relative to the point where the altimeter was
+         switched on, arrow up = above, arrow down = below.
+ Line 2: air pressure, UP/DOWN switch between hPa and mmHg.
+
+ Opening the module from the menu switches the altimeter on (zero point =
+ current altitude). Leaving it via STAR / menu keeps it running; on the
+ clock screen the arrows blink alternately to show this.
+
+ NUM (long):   switch the altimeter off (no measurements, saves battery).
+               Opening the module again switches it on again.
+
+ Absolute altitude would need the current sea level pressure (QNH), which
+ changes with the weather by hundreds of metres, so it is not shown.
+*/
+
 #include "messagebus.h"
 #include "menu.h"
 
 /* drivers */
-#include "drivers/rtca.h"
 #include "drivers/display.h"
 #include "drivers/ps.h"
 
-static uint8_t altitude_dots = 0;
-static uint8_t altitude_screen = 0;
-static uint16_t altitude_qnh_cur = 1013;
-static uint16_t altitude_qnh_tmp = 1013;
-
-enum {
-	ALTITUDE_SCREEN_METER,
-	ALTITUDE_SCREEN_FEET,
-	ALTITUDE_SCREEN_PA,
-	ALTITUDE_SCREEN_MAX
-};
-
-
-#ifdef CONFIG_MOD_ALTITUDE_SERIES
-
-/**********************************************************************
- Altitude Calculation
-
- ISA standard atmosphere:
-
-        altitude = (T0 / -a) * (1 - (p/p0)^(-a * R / g))
- With:
-        T0 = 288.15 K
-         a = -0.065 K/m
-        p0 = 101325 Pa
-         R =    287 J/kgK
-         g =   9.82 m/s^2
-        p0 = QNH
-
- Computing the constants results in:
-
-        altitude = 44330m * (1 - (p/p0)^0.19)
-
- To calculate x^0.19, we use a binomial series:
-
-        (1+x)^a = Sum(k=0, inf)(a over k) * (x)^k
-
-     => x^a     = Sum(k=0, inf)(a over k) * (x-1)^k
-
-     => x^0.19  = Sum(k=0, inf)(0.19 over k) * (x-1)^k
-
-     => x^0.19  = (0.19 over 0) * (x-1)^0
-                + (0.19 over 1) * (x-1)^1
-                + (0.19 over 2) * (x-1)^2 ...
-
-     => x^0.19  = 1.00000
-                + 0.19000 * (x-1)
-                - 0.07695 * (x-1)^2 ...
-
- The coefficients (0.19 over k) can be precomputed:
-***********************************************************************/
-
-static const float coefficients[] = {
-     1.000000,
-     0.190000,
-    -0.076950,
-     0.046427,
-    -0.032615,
-     0.024852,
-    -0.019923,
-     0.016536,
-    -0.014077,
-     0.012215,
-};
-
-/*
- The series converges quickly for low altitudes (p ~ QNH, x ~ 1) with
- only 2 iteration steps needed. At x = 0.5 (~18500ft) 9 iterations are
- needed and the error is approx. 3ft. Beyond that, the error gets
- larger.
-*/
-
-static float altitude_calc(float p_meas, float qnh) {
-    const float term = 0.00005;
-    const float u = (p_meas / qnh) - 1;
-    float sum = 0;
-    float prev = 0;
-    float prod = 1;
-    int i;
-
-    for (i = 0; i < sizeof(coefficients) / sizeof(coefficients[0]); i++) {
-        prev = sum;
-        sum += coefficients[i] * prod;
-        prod *= u;
-        if (sum - prev < term && sum - prev > -term)
-            break;
-    }
-    return (1.0 - sum);
-}
-
-/**********************************************************************/
-
-static void altitude_event(enum sys_message msg)
-{
-    uint32_t p_meas;
-    int32_t alt;
-    float altf;
-
-    altitude_dots = !altitude_dots;
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-
-    p_meas = ps_get_pa();
-
-    altf = altitude_calc(p_meas * 1.0, altitude_qnh_cur * 100.0);
-    if (altf > 0) {
-        alt = 145442.2 * altf;
-        _printf(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_5_0, "%6u", alt);
-        alt = 44330.8 * altf;
-        _printf(ALTITUDE_SCREEN_METER, LCD_SEG_L2_5_0, "%6u", alt);
-    } else {
-        display_chars(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-        display_chars(ALTITUDE_SCREEN_METER, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-    }
-
-    _printf(ALTITUDE_SCREEN_PA, LCD_SEG_L2_5_0, "%6u", p_meas);
-}
-#endif
-
-#ifdef CONFIG_MOD_ALTITUDE_LUT
-
 #include "altitude.h"
 
-static const int32_t alt_scale = 10000;
-static const int32_t alt_scale_meter = 32808;
+#ifdef CONFIG_MOD_CLOCK
+uint8_t clock_is_active(void);
+#endif
 
-static int32_t altitude_calc(int16_t p, int16_t qnh) {
-    int16_t pindex = (p - p_low) / p_step;
-    int16_t qindex = (qnh - qnh_low) / qnh_step;
-    int16_t pbase = p_low + pindex * p_step;
-    int16_t qbase = qnh_low + qindex * qnh_step;
-    int32_t abase = alt_scale * altitude[qindex][pindex];
-    int32_t atopp = alt_scale * altitude[qindex][pindex+1];
-    int32_t atopq = alt_scale * altitude[qindex+1][pindex];
-    int32_t pgrad = (atopp - abase) / p_step;
-    int32_t qgrad = (atopq - abase) / qnh_step;
-    int32_t alt;
+/* low pass filter on the pressure: p_filtered = filter / 2^FILTER_SHIFT */
+#define FILTER_SHIFT 2
 
-    alt = abase + (p - pbase) * pgrad + (qnh - qbase) * qgrad;
-    return alt;
+static uint8_t altitude_on;         /* measuring (also in the background) */
+static uint8_t altitude_active;     /* module screen is shown */
+static uint8_t altitude_mmhg;       /* pressure unit: 0 = hPa, 1 = mmHg */
+static uint8_t altitude_blink;      /* background indicator state */
+static uint8_t filter_valid;
+static uint32_t filter;
+static int32_t zero_cm;
+static int32_t rel_cm;
+
+/* altitude in cm for pressure p in Pa (ISA, linear interpolation) */
+static int32_t altitude_cm(uint32_t p)
+{
+	uint16_t i;
+	int32_t frac;
+
+	if (p < ALTITUDE_P_LOW)
+		p = ALTITUDE_P_LOW;
+	if (p > ALTITUDE_P_HIGH - 1)
+		p = ALTITUDE_P_HIGH - 1;
+
+	p -= ALTITUDE_P_LOW;
+	i = p / ALTITUDE_P_STEP;
+	frac = p % ALTITUDE_P_STEP;
+
+	return altitude_table[i] +
+		(altitude_table[i + 1] - altitude_table[i]) * frac / (int32_t)ALTITUDE_P_STEP;
+}
+
+static void altitude_display(void)
+{
+	uint32_t m = 0;
+	uint32_t p;
+	uint8_t up = 0, down = 0;
+
+	if (rel_cm >= 50) {
+		up = 1;
+		m = (rel_cm + 50) / 100;
+	} else if (rel_cm <= -50) {
+		down = 1;
+		m = (-rel_cm + 50) / 100;
+	}
+
+	display_symbol(0, LCD_SYMB_ARROW_UP, up ? SEG_ON : SEG_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_DOWN, down ? SEG_ON : SEG_OFF);
+	_printf(0, LCD_SEG_L1_3_0, "%4u", m);
+
+	display_clear(0, 2);
+	if (altitude_on && !ps_ok_get()) {
+		display_chars(0, LCD_SEG_L2_4_0, "ERR 0", SEG_SET);
+		return;
+	}
+	if (!filter_valid) {
+		/* off, or no measurement yet */
+		_printf(0, LCD_SEG_L2_4_0, "%5u", 0);
+		return;
+	}
+
+	/* whole hPa or mmHg, rounded */
+	p = filter >> FILTER_SHIFT;
+	if (altitude_mmhg) {
+		/* 1 Pa = 0.00750062 mmHg, in 1/100 mmHg */
+		p = p * 3 / 4 + p / 16129;
+	}
+	_printf(0, LCD_SEG_L2_5_0, "%6u", (p + 50) / 100);
 }
 
 static void altitude_event(enum sys_message msg)
 {
-    uint32_t p_meas;
-    int32_t alt;
+	uint32_t p = ps_get_pa();
+	int32_t alt;
 
-    altitude_dots = !altitude_dots;
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
+	if (!filter_valid) {
+		filter = p << FILTER_SHIFT;
+	} else {
+		filter = filter - (filter >> FILTER_SHIFT) + p;
+	}
 
-    p_meas = ps_get_pa();
-    alt = altitude_calc(p_meas / 10, altitude_qnh_cur);
-    if (alt > 0) {
-        _printf(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_5_0, "%6u", alt / alt_scale);
-        _printf(ALTITUDE_SCREEN_METER, LCD_SEG_L2_5_0, "%6u", alt / alt_scale_meter);
-    } else {
-        display_chars(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-        display_chars(ALTITUDE_SCREEN_METER, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-    }
+	alt = altitude_cm(filter >> FILTER_SHIFT);
+	if (!filter_valid) {
+		/* first measurement after switching on: zero point */
+		zero_cm = alt;
+		filter_valid = 1;
+	}
+	rel_cm = alt - zero_cm;
 
-    _printf(ALTITUDE_SCREEN_PA, LCD_SEG_L2_5_0, "%6u", p_meas);
-}
-
+	if (altitude_active) {
+		altitude_display();
+	}
+#ifdef CONFIG_MOD_CLOCK
+	else if (clock_is_active() && !menu_is_active()) {
+		/* running in the background: blink the arrows alternately on
+		   the clock screen (not in its edit mode, not in the menu) */
+		altitude_blink = !altitude_blink;
+		display_symbol(0, LCD_SYMB_ARROW_UP, altitude_blink ? SEG_ON : SEG_OFF);
+		display_symbol(0, LCD_SYMB_ARROW_DOWN, altitude_blink ? SEG_OFF : SEG_ON);
+	}
 #endif
-
-#ifdef CONFIG_MOD_ALTITUDE_LIBM
-
-#include <math.h>
-
-static float altitude_calc(float p, float qnh) {
-    return 44300.0 * (1.0 - powf((float) p / (float) qnh, 0.19));
 }
 
-static void altitude_event(enum sys_message msg)
+static void altitude_switch_on(void)
 {
-    uint32_t p_meas;
-    uint32_t alti;
-    float altf;
+	altitude_on = 1;
+	filter_valid = 0;
+	rel_cm = 0;
 
-    altitude_dots = !altitude_dots;
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_PA,    LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_METER, LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_UP,   altitude_dots ? SEG_ON  : SEG_OFF);
-    display_symbol(ALTITUDE_SCREEN_FEET,  LCD_SYMB_ARROW_DOWN, altitude_dots ? SEG_OFF : SEG_ON );
-
-    p_meas = ps_get_pa();
-    altf = altitude_calc(p_meas * 1.0, altitude_qnh_cur * 100.0);
-    if (altf > 0) {
-        alti = altf;
-        _printf(ALTITUDE_SCREEN_METER, LCD_SEG_L2_5_0, "%6u", alti);
-        altf = altf * 3.28084;
-        alti = altf;
-        _printf(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_5_0, "%6u", alti);
-    } else {
-        display_chars(ALTITUDE_SCREEN_METER, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-        display_chars(ALTITUDE_SCREEN_FEET, LCD_SEG_L2_4_0, "UNDER", SEG_SET);
-    }
-
-    _printf(ALTITUDE_SCREEN_PA, LCD_SEG_L2_5_0, "%6u", p_meas);
+	sys_messagebus_register(&altitude_event, SYS_MSG_PS_INT);
+	ps_start();
 }
 
-#endif
+static void altitude_switch_off(void)
+{
+	altitude_on = 0;
+	filter_valid = 0;
+	rel_cm = 0;
 
-
-
+	sys_messagebus_unregister_all(&altitude_event);
+	ps_stop();
+}
 
 /************************ menu callbacks **********************************/
 static void altitude_activated()
 {
-	/* 0: Pressure [hPA]
-     * 1: Altitude [ft]
-	 * 2: Altitude [m]
-	 * 3: QNH Setting
-	 */
-    lcd_screens_create(4);
+	altitude_active = 1;
 
-	display_chars(ALTITUDE_SCREEN_PA,  LCD_SEG_L1_3_0, " HPA", SEG_SET);
-	display_symbol(ALTITUDE_SCREEN_PA, LCD_SEG_L2_DP, SEG_ON);
+	/* opening the module switches the altimeter on */
+	if (!altitude_on)
+		altitude_switch_on();
 
-	display_chars(ALTITUDE_SCREEN_METER,  LCD_SEG_L1_3_0, "ALTI", SEG_SET);
-	display_symbol(ALTITUDE_SCREEN_METER, LCD_UNIT_L1_M, SEG_ON);
+	display_symbol(0, LCD_UNIT_L1_M, SEG_ON);
 
-	display_chars(ALTITUDE_SCREEN_FEET,  LCD_SEG_L1_3_0, "ALTI", SEG_SET);
-	display_symbol(ALTITUDE_SCREEN_FEET, LCD_UNIT_L1_FT, SEG_ON);
-
-	display_chars(3,  LCD_SEG_L1_3_0, " QNH", SEG_SET);
-	_printf(3, LCD_SEG_L2_3_0, "%4u", altitude_qnh_cur);
-
-    sys_messagebus_register(&altitude_event, SYS_MSG_PS_INT);
-
-	if (ps_ok_get()) {
-		display_chars(ALTITUDE_SCREEN_PA,  LCD_SEG_L2_4_0, "OK   ", SEG_SET);
-		display_chars(ALTITUDE_SCREEN_METER,  LCD_SEG_L2_4_0, "OK   ", SEG_SET);
-		display_chars(ALTITUDE_SCREEN_FEET,  LCD_SEG_L2_4_0, "OK   ", SEG_SET);
-	} else {
-		display_chars(ALTITUDE_SCREEN_PA,  LCD_SEG_L2_4_0, "ERR 0", SEG_SET);
-		display_chars(ALTITUDE_SCREEN_METER,  LCD_SEG_L2_4_0, "ERR 0", SEG_SET);
-		display_chars(ALTITUDE_SCREEN_FEET,  LCD_SEG_L2_4_0, "ERR 0", SEG_SET);
-	}
-
-	/* enable ps */
-	ps_start();
-
-	altitude_screen = 0;
-	lcd_screen_activate(altitude_screen);
+	altitude_display();
 }
 
 static void altitude_deactivated()
 {
-    sys_messagebus_unregister_all(&altitude_event);
+	altitude_active = 0;
 
-	/* disable ps */
-	ps_stop();
-
-    /* destroy virtual screens */
-    lcd_screens_destroy();
-
-    /* clean up screen */
-    display_clear(0, 0);
+	/* keeps measuring if switched on */
+	display_clear(0, 1);
+	display_clear(0, 2);
+	display_symbol(0, LCD_UNIT_L1_M, SEG_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
 }
 
-static void num_pressed()
+/* long NUM: switch off */
+static void num_long_pressed(void)
 {
-	altitude_screen += 1;
-	if (altitude_screen > 2)
-		altitude_screen = 0;
-	lcd_screen_activate(altitude_screen);
+	if (!altitude_on)
+		return;
+
+	altitude_switch_off();
+	altitude_display();
 }
 
-/************************ edit mode **********************************/
-
-static void altitude_print_qnh(void)
+/* UP/DOWN: switch pressure unit */
+static void up_down_pressed(void)
 {
-	_printf(3, LCD_SEG_L2_3_0, "%4u", altitude_qnh_tmp);
-}
-
-static void altitude_edit_sel(void)
-{
-    display_chars(3, LCD_SEG_L2_3_0, NULL, BLINK_ON);
-}
-
-static void altitude_edit_dsel(void)
-{
-    display_chars(3, LCD_SEG_L2_3_0, NULL, BLINK_OFF);
-}
-
-static void altitude_edit_set(int8_t step)
-{
-	altitude_qnh_tmp += step;
-	if (altitude_qnh_tmp < 900)
-		altitude_qnh_tmp = 900;
-	if (altitude_qnh_tmp > 1100)
-		altitude_qnh_tmp = 1100;
-    altitude_print_qnh();
-}
-
-static struct menu_editmode_item altitude_edit_items[] = {
-    {&altitude_edit_sel, &altitude_edit_dsel, &altitude_edit_set},
-    { NULL },
-};
-
-static void altitude_edit_save(void)
-{
-	altitude_qnh_cur = altitude_qnh_tmp;
-	lcd_screen_activate(altitude_screen);
-}
-
-static void star_long_pressed()
-{
-    altitude_print_qnh();
-	lcd_screen_activate(3);
-	altitude_qnh_tmp = altitude_qnh_cur;
-    menu_editmode_start(&altitude_edit_save, NULL, altitude_edit_items);
+	altitude_mmhg = !altitude_mmhg;
+	altitude_display();
 }
 
 /************************ init **********************************/
 void mod_altitude_init()
 {
-    menu_add_entry("ALTI",
-					NULL,           		 /* up         */
-					NULL,         			 /* down       */
-					&num_pressed,          	 /* num        */
-					&star_long_pressed,		 /* star long  */
-					NULL,     				 /* num long   */
-					NULL,                  	 /* up + down  */
-					&altitude_activated,     /* activate   */
-					&altitude_deactivated);  /* deactivate */
+	menu_add_entry("ALTI",
+				   &up_down_pressed,        /* up         */
+				   &up_down_pressed,        /* down       */
+				   NULL,                    /* num        */
+				   NULL,                    /* star long  */
+				   &num_long_pressed,       /* num long   */
+				   NULL,                    /* up + down  */
+				   &altitude_activated,     /* activate   */
+				   &altitude_deactivated);  /* deactivate */
 }
