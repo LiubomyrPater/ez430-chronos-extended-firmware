@@ -81,28 +81,9 @@ set(source_files
     modules/altitude.c
 )
 
-# use git to determine revision for githash module
-find_package(Git)
-if (Git_FOUND)
-  execute_process(
-    COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
-    OUTPUT_VARIABLE GITHASH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-  )
-endif()
-
-# revision needs to be upper case for display functions
-string(TOUPPER "${GITHASH}" GITHASH)
-
-# fill to get 7 characters
-string(CONCAT GITHASH "${GITHASH}" "-------")
-string(SUBSTRING ${GITHASH} 0 7 GITHASH)
-
-# pass revision to githash module
-set_source_files_properties(modules/githash.c PROPERTIES COMPILE_FLAGS -DGITHASH=\\\"${GITHASH}\\\")
-
 add_executable(${openchronos_binary_filename} ${source_files})
-target_include_directories(${openchronos_binary_filename} PRIVATE .)
+target_include_directories(${openchronos_binary_filename} PRIVATE
+    . ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(${openchronos_binary_filename} m)
 
 # flash_time block of boot.c (CONFIG_RTC_SET_ON_FLASH) at the top of flash,
@@ -120,7 +101,20 @@ add_custom_command(TARGET ${openchronos_binary_filename} POST_BUILD
 find_package(PythonInterp)
 if(NOT PYTHONINTERP_FOUND)
   message(WARNING "Python interpreter not found - Python tools disabled")
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/githash.h "#define GITHASH \"-------\"\n")
 else()
+  # git revision for the githash module, updated on every build (the header
+  # is only rewritten when the revision changes)
+  add_custom_target(githash
+      COMMAND
+        ${PYTHON_EXECUTABLE}
+        ${CMAKE_CURRENT_LIST_DIR}/tools/githash.py
+        ${CMAKE_CURRENT_BINARY_DIR}/githash.h
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/githash.h
+  )
+  add_dependencies(${openchronos_binary_filename} githash)
+
   # explicit config target
   add_custom_target(config
       COMMAND

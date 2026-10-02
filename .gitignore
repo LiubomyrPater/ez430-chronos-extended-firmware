@@ -21,4 +21,4 @@ openchronos.elf
 openchronos.hex
 openchronos.txt
 output.map
-modules/githash.h
+githash.h
