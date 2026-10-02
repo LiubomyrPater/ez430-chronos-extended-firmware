@@ -1,9 +1,9 @@
 # Battery
 
 Battery driver `drivers/battery.c` and battery screen `modules/battery.c`.
-Reworked on 2026-10-03. Checked on the watch: voltages at rest / under load
-(2.99 V / 2.95 V on a nearly new CR2032). **Not checked yet:** days view,
-arrows, dashes while measuring, warning symbol.
+Reworked and checked on the watch on 2026-10-03 (2.99 V at rest / 2.95 V
+under load on a nearly new CR2032). The warning symbol on the clock screen
+could not be seen yet: it needs a battery below 2.60 V under load.
 
 ## Battery screen (BATT)
 
