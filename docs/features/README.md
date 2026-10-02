@@ -1,0 +1,10 @@
+# Features of this fork
+
+Documentation of implemented features. Each feature was checked on the watch before it was described here.
+
+| Feature | Description |
+|---|---|
+| [Building and flashing over radio](build-and-radio-flashing.md) | build with distribution toolchains, Python 3 flashing tool, BOOT/RESET usage |
+| [Time on flashing](time-on-flash.md) | `make radio-install` sets the computer's date and time |
+| [Backlight](backlight.md) | stays on in menu and edit modes; BL/STAR button fix |
+| [Altimeter](altimeter.md) | relative altimeter and air pressure (hPa / mmHg) |

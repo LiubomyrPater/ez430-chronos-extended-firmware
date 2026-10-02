@@ -14,6 +14,11 @@ Changes:
 * Compilable with newer MSP430 GCC (9.3.1)
 * Removed Makefile in favor of CMake
 
+Further changes of this fork (radio flashing with Python 3 and distribution
+toolchains, time set when flashing, backlight in menus, relative altimeter)
+are documented in [docs/features/](docs/features/README.md); ideas for
+future work are in [docs/ideas/](docs/ideas/).
+
 INTRODUCTION
 ============
 
@@ -56,7 +61,7 @@ Flashing the watch using USB FET
 
 1) Connect the internal watch module to the USB FET module
 
-2) Reset the watch using the menu or reinserting the battery
+2) Reset the watch: menu → RESET → # (NUM), or reinsert the battery
 
 3) Program it using mspdebug
 ```
@@ -73,9 +78,10 @@ Flashing the firmware using wireless (RFBSL)
 
 1) Connect the USB CC11x1 module
 
-2) Reset the watch using the menu or reinserting the battery
+2) Reset the watch: menu → RESET → # (NUM), or reinsert the battery
 
-3) Program it using ChronosTool.py (Note that sudo might be required. Also repeat this step if it fails)<br>
+3) Program it using ChronosTool.py (repeat this step if it fails; access to
+the dongle needs the `uucp`/`dialout` group, not sudo)<br>
 ```
 make radio-install
 ```
@@ -87,9 +93,11 @@ make radio-install
 6) Press any button except DOWN and you should be up and running the new firmware.
 
 With CONFIG_RTC_SET_ON_FLASH enabled (default), the watch is set to the
-computer's local date and time on the first boot after flashing. Use
-```contrib/ChronosTool.py --no-time``` to skip this, or ```--time-offset```
-to adjust for a constant lag.
+computer's local date and time on the first boot after flashing, see
+[docs/features/time-on-flash.md](docs/features/time-on-flash.md).
+
+Shortcut: on the RESET menu entry hold DOWN and press # to reboot straight
+into RFBSL.
 
 Boot Menu
 ---------
