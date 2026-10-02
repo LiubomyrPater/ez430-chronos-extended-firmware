@@ -125,6 +125,12 @@ static void menumode_select(void)
     display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
     display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
 
+#ifdef CONFIG_UI_UKRAINIAN
+    /* turn off the % and degree symbols used by the menu title */
+    display_symbol(0, LCD_SYMB_PERCENT, SEG_OFF);
+    display_symbol(0, LCD_UNIT_L1_DEGREE, SEG_OFF);
+#endif
+
     /* stop blinking name of current selected module */
     display_chars(0, LCD_SEG_L2_4_0, NULL, BLINK_OFF);
 
@@ -152,8 +158,21 @@ static void menumode_start(void)
     /* enable edit mode */
     menumode.enabled = 1;
 
+#ifdef CONFIG_UI_UKRAINIAN
+    /* show "ОПЦІЇ" in the first line, drawn segment by segment:
+       О П Ц(comma as tail) ||(І and Ї), degree symbol = dot of І,
+       % = dots of Ї (the % is one segment, its slash cannot be left out) */
+    display_bits(0, LCD_SEG_L1_3, 0xF5, SEG_SET);   /* О: A B C D E F */
+    display_bits(0, LCD_SEG_L1_2, 0x75, SEG_SET);   /* П: A B C E F */
+    display_bits(0, LCD_SEG_L1_1, 0xE5, SEG_SET);   /* Ц: B C D E F */
+    display_symbol(0, LCD_SEG_L1_DP0, SEG_ON);      /*    + tail */
+    display_bits(0, LCD_SEG_L1_0, 0x65, SEG_SET);   /* ІЇ: B C E F */
+    display_symbol(0, LCD_SYMB_PERCENT, SEG_ON);    /* dots of Ї */
+    display_symbol(0, LCD_UNIT_L1_DEGREE, SEG_ON);  /* dot of І */
+#else
     /* show MENU in the first line */
     display_chars(0, LCD_SEG_L1_3_0, "MENU", SEG_SET);
+#endif
 
     /* turn on up/down symbols */
     display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON);
