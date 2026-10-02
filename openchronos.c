@@ -126,11 +126,11 @@ void handle_events(void)
 	}
 #endif
 
-#ifdef CONFIG_BATTERY_MONITOR
-    /* drivers/battery */
-    if (msg & SYS_MSG_RTC_MINUTE) {
+#if defined(CONFIG_BATTERY_MONITOR) && defined(CONFIG_BATTERY_LOAD_TEST)
+    /* drivers/battery: once a day under load */
+    if ((msg & SYS_MSG_RTC_HOUR) && rtca_time.hour == CONFIG_BATTERY_LOAD_TEST_HOUR) {
         msg |= SYS_MSG_BATT;
-        battery_measurement();
+        battery_load_measurement();
     }
 #endif
 
@@ -216,6 +216,11 @@ void init_application(void)
 
     /* drivers/battery */
     battery_init();
+#if defined(CONFIG_BATTERY_MONITOR) && defined(CONFIG_BATTERY_LOAD_TEST)
+    /* first measurement under load right after start (the backlight
+       flashes briefly) */
+    battery_load_measurement();
+#endif
 
     /* drivers/temperature */
     temperature_init();

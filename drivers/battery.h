@@ -64,26 +64,30 @@
 
 void battery_init(void);
 void battery_measurement(void);
+void battery_load_measurement(void);
+uint8_t battery_percent(uint16_t voltage);
+uint16_t battery_capacity_voltage(void);
+
+/* battery level for the warning symbol, see battery_level() */
+#define BATTERY_LEVEL_OK        0
+#define BATTERY_LEVEL_LOW       1   /* symbol on: replace the battery soon */
+#define BATTERY_LEVEL_CRITICAL  2   /* symbol blinks: readings unreliable */
+uint8_t battery_level(void);
 
 /* Battery high voltage threshold */
 #define BATTERY_HIGH_THRESHOLD          (360u)
 
-/* Battery end of life voltage threshold -> disable radio,
-   show "lobatt" message */
-#define BATTERY_LOW_THRESHOLD           (240u)
-
-/* Where we consider the battery full - A guess, but a pretty safe one at this point*/
+/* Initial estimate before the first measurement */
 #define BATTERY_FULL_THRESHOLD          (310u)
 
-/* Where we consider the battery empty */
-#define BATTERY_EMPTY_THRESHOLD         (220u)
-
 extern struct _battery_info {
-    /* Battery voltage */
+    /* Battery voltage at rest, measured when the battery screen opens */
     uint16_t voltage;
 
     /* Battery voltage offset */
     int16_t offset;
+    /* Battery voltage under load (backlight on), 0 = not measured yet */
+    uint16_t load_voltage;
 } battery_info;
 
 #endif /* __BATTERY_H__ */

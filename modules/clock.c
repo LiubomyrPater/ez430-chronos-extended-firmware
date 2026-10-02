@@ -30,6 +30,7 @@
 /* drivers */
 #include "drivers/rtca.h"
 #include "drivers/display.h"
+#include "drivers/battery.h"
 
 #ifdef CONFIG_MOD_CLOCK_MONTH_FIRST
     #define MONTH_SEGMENT   (LCD_SEG_L2_4_3)
@@ -45,8 +46,17 @@ static struct DATETIME *datetime = &rtca_time;
 
 static uint8_t display_seconds = 0;
 
+#ifdef CONFIG_BATTERY_MONITOR
+static void clock_battery_symbol(void);
+#endif
+
 static void clock_event(enum sys_message msg)
 {
+#ifdef CONFIG_BATTERY_MONITOR
+    /* the battery is measured every minute */
+    if (msg & SYS_MSG_RTC_MINUTE)
+        clock_battery_symbol();
+#endif
 #ifdef CONFIG_MOD_CLOCK_BLINKCOL
     if (msg & SYS_MSG_RTC_SECOND) {
         display_symbol(0, LCD_SEG_L1_COL, ((datetime->sec & 0x01) ? SEG_ON : SEG_OFF));
@@ -339,6 +349,25 @@ uint8_t clock_is_active(void)
     return clock_active;
 }
 
+#ifdef CONFIG_BATTERY_MONITOR
+/* battery warning on the clock screens: on = replace soon,
+   blinking = so low that readings are unreliable */
+static void clock_battery_symbol(void)
+{
+    uint8_t level = battery_level();
+    uint8_t scr;
+
+    for (scr = 0; scr < 2; scr++) {
+        if (level == BATTERY_LEVEL_OK)
+            display_symbol(scr, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
+        else if (level == BATTERY_LEVEL_LOW)
+            display_symbol(scr, LCD_SYMB_BATTERY, SEG_ON | BLINK_OFF);
+        else
+            display_symbol(scr, LCD_SYMB_BATTERY, SEG_ON | BLINK_ON);
+    }
+}
+#endif
+
 static void clock_activated()
 {
     clock_active = 1;
@@ -351,6 +380,10 @@ static void clock_activated()
 
     /* update screens with fake event */
     update_screen();
+
+#ifdef CONFIG_BATTERY_MONITOR
+    clock_battery_symbol();
+#endif
 }
 
 static void clock_deactivated()
@@ -364,6 +397,9 @@ static void clock_deactivated()
     /* clean up screen */
     display_symbol(0, LCD_SEG_L1_COL, SEG_OFF);
     display_symbol(0, LCD_SYMB_PM, SEG_OFF);
+#ifdef CONFIG_BATTERY_MONITOR
+    display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
+#endif
 
     display_clear(0, 1);
     display_clear(0, 2);

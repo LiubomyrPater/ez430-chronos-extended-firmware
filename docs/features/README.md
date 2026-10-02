@@ -6,6 +6,7 @@ Documentation of implemented features. Each feature was checked on the watch bef
 |---|---|
 | [Building and flashing over radio](build-and-radio-flashing.md) | build with distribution toolchains, Python 3 flashing tool, BOOT/RESET usage |
 | [Time on flashing](time-on-flash.md) | `make radio-install` sets the computer's date and time |
-| [Backlight](backlight.md) | stays on in menu and edit modes; BL/STAR button fix |
+| [Backlight](backlight.md) | stays on until back on the clock screen; BL/STAR button fix |
 | [Altimeter](altimeter.md) | relative altimeter and air pressure (hPa / mmHg) |
 | [Daylight saving time](daylight-saving-time.md) | configurable switch hours, e.g. Ukraine 03:00 / 04:00 |
+| [Battery](battery.md) | percent and days from the voltage under load, two-level warning on the clock screen |

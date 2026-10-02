@@ -159,13 +159,38 @@ DATA["CONFIG_BATTERY_MONITOR"] = {
     "name": "Background Battery Monitor",
     "default": False,
     'depends': [ 'CONFIG_RTC_IRQ' ],
-    "help": "Monitors the battery voltage every minute and displays a warning on low battery. Also used by the battery to auto-refresh display, if enabled.",
+    "help": "Measures the battery voltage under load at start and once a day (see below) and shows a warning symbol on the clock screen when it is low.",
 }
 
-DATA["CONFIG_BATTERY_DISABLE_FILTER"] = {
-    "name": "Disables battery filter [FOR TESTING]",
+DATA["CONFIG_BATTERY_WARN_VOLTAGE"] = {
+    "name": "Battery warning: symbol on below (10 mV)",
+    "type": "text",
+    "default": 260,
+    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
+    "help": "Below this voltage under load (in 10 mV, 260 = 2.60 V, about 10 % left on a CR2032) the battery symbol is shown on the clock screen: replace the battery soon.",
+}
+
+DATA["CONFIG_BATTERY_CRITICAL_VOLTAGE"] = {
+    "name": "Battery warning: symbol blinks below (10 mV)",
+    "type": "text",
+    "default": 230,
+    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
+    "help": "Below this voltage under load (in 10 mV, 230 = 2.30 V) the battery symbol blinks: the voltage measurement (2.0 V reference), sensors, radio and display contrast are no longer reliable.",
+}
+
+DATA["CONFIG_BATTERY_LOAD_TEST"] = {
+    "name": "Daily battery test under load",
     "default": True,
-    "help": "Reports the straight voltage value from measurement instead of the 'smoothed' one.",
+    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
+    "help": "After start and once a day measure the battery voltage while the backlight is on for about 0.25 s (a short flash). A weak cell drops much more under load; the remaining capacity and the warning are based on this value. The battery screen also runs the test when it is opened.",
+}
+
+DATA["CONFIG_BATTERY_LOAD_TEST_HOUR"] = {
+    "name": "Hour of the daily battery test",
+    "type": "text",
+    "default": 12,
+    'depends': [ 'CONFIG_BATTERY_LOAD_TEST' ],
+    "help": "Hour (0-23) at which the daily load test runs (the backlight flashes briefly).",
 }
 
 # TEMPERATURE SENSOR DRIVER ##################################################

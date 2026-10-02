@@ -29,16 +29,56 @@
 #include "drivers/display.h"
 #include "drivers/battery.h"
 
+/* line two: 0 = voltage at rest, 1 = voltage under load ("L") */
+static uint8_t battery_show_load;
+/* line one: 0 = percent, 1 = estimated days until replacement ("d") */
+static uint8_t battery_show_days;
+
+#ifndef CONFIG_MOD_BATTERY_LIFE_DAYS
+#define CONFIG_MOD_BATTERY_LIFE_DAYS 365
+#endif
+
 static void display_battery(void)
 {
-    /* display battery percentage on line one */
-    display_chars(0, LCD_SEG_L1_2_0, _itopct(BATTERY_EMPTY_THRESHOLD,
-           BATTERY_FULL_THRESHOLD, battery_info.voltage), SEG_SET);
+    /* estimated remaining capacity (CR2032 curve, from the voltage under
+       load), as percent or as days until replacement */
+    uint8_t percent = battery_percent(battery_capacity_voltage());
+
+    if (battery_show_days) {
+        display_symbol(0, LCD_SYMB_PERCENT, SEG_OFF);
+        _printf(0, LCD_SEG_L1_3_1, "%3u",
+                (uint32_t)percent * CONFIG_MOD_BATTERY_LIFE_DAYS / 100);
+        display_char(0, LCD_SEG_L1_0, 'D', SEG_SET);   /* drawn as "d" */
+    } else {
+        display_symbol(0, LCD_SYMB_PERCENT, SEG_ON);
+        display_char(0, LCD_SEG_L1_3, ' ', SEG_SET);
+        _printf(0, LCD_SEG_L1_2_0, "%3u", percent);
+    }
 
 #ifdef CONFIG_MOD_BATTERY_SHOW_VOLTAGE
-    /* display battery voltage in line two (xx.x format) */
-    _printf(0, LCD_SEG_L2_3_0, "%4u", battery_info.voltage);
+    /* display battery voltage in line two (x.xx V) */
+    if (battery_show_load) {
+        display_char(0, LCD_SEG_L2_4, 'L', SEG_SET);
+        _printf(0, LCD_SEG_L2_3_0, "%4u", battery_info.load_voltage);
+    } else {
+        display_char(0, LCD_SEG_L2_4, ' ', SEG_SET);
+        _printf(0, LCD_SEG_L2_3_0, "%4u", battery_info.voltage);
+    }
 #endif
+}
+
+/* NUM: switch line two between voltage under load and at rest */
+static void num_pressed(void)
+{
+    battery_show_load = !battery_show_load;
+    display_battery();
+}
+
+/* UP/DOWN: switch line one between percent and days */
+static void up_down_pressed(void)
+{
+    battery_show_days = !battery_show_days;
+    display_battery();
 }
 
 static void battery_event(enum sys_message event)
@@ -48,16 +88,27 @@ static void battery_event(enum sys_message event)
 
 static void battery_activate(void)
 {
+    battery_show_load = 1;
+    battery_show_days = 0;
+
+    /* display static symbols and dashes while measuring (about 1.2 s) */
+#ifdef CONFIG_MOD_BATTERY_SHOW_VOLTAGE
+    display_symbol(0, LCD_SEG_L2_DP,    SEG_ON);
+    display_chars(0, LCD_SEG_L2_3_0, "----", SEG_SET);
+#endif
+    display_symbol(0, LCD_SYMB_BATTERY, SEG_ON);
+    display_chars(0, LCD_SEG_L1_2_0, "---", SEG_SET);
+
+    /* measure under load (the backlight flashes briefly), then at rest
+       (average of 4, about 1 s) */
+    battery_load_measurement();
     battery_measurement();
 
     sys_messagebus_register(&battery_event, SYS_MSG_BATT);
 
-    /* display static symbols */
-#ifdef CONFIG_MOD_BATTERY_SHOW_VOLTAGE
-    display_symbol(0, LCD_SEG_L2_DP,    SEG_ON);
-#endif
-    display_symbol(0, LCD_SYMB_BATTERY, SEG_ON);
-    display_symbol(0, LCD_SYMB_PERCENT, SEG_ON);
+    /* arrows: UP/DOWN switch between percent and days */
+    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_ON);
 
     /* refresh display */
     display_battery();
@@ -79,14 +130,16 @@ static void battery_deactivate(void)
 #endif
     display_symbol(0, LCD_SYMB_PERCENT, SEG_OFF);
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
 }
 
 void mod_battery_init(void)
 {
     menu_add_entry("BATT",
-                   NULL,
-                   NULL,
-                   NULL,
+                   &up_down_pressed,
+                   &up_down_pressed,
+                   &num_pressed,
                    NULL,
                    NULL,
                    NULL,
