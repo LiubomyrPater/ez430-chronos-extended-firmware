@@ -147,6 +147,12 @@ DATA["CONFIG_MENU_STAR_TO_CLOCK"] = {
     "help": "In a module, a short STAR goes straight back to the clock screen; on the clock screen STAR opens the menu, starting at the module used last. If the menu is left open without choosing, it returns to the clock after 10 s.",
 }
 
+DATA["CONFIG_UI_ARROWS"] = {
+    "name": "Arrows show UP/DOWN functions",
+    "default": True,
+    "help": "The up/down arrow symbols are on while UP/DOWN change something on the screen: in edit modes (setting the time, alarm, ...), in the stopwatch (laps) and in the battery screen.",
+}
+
 DATA["CONFIG_BUTTONS_SWAP_UP_AND_DOWN"] = {
     "name": "Swap the up and down buttons",
     "type": "bool",

@@ -110,4 +110,11 @@ void menu_timeout_poll(void);
 */
 uint8_t menu_is_active(void);
 
+/*!
+    \brief Arrows blinking alternately (one second each) while UP/DOWN
+    scroll something on the screen; turn them off in the deactivate
+    function. Does nothing without CONFIG_UI_ARROWS.
+*/
+void menu_arrows(uint8_t on);
+
 #endif /* __MENU_H__ */

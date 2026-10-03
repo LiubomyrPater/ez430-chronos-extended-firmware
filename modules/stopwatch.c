@@ -133,6 +133,10 @@ static void drawStopWatchScreen(void) {
             _printf(0, LCD_SEG_L2_3_2, "%02u", sSwatch_time[SW_DISPLAYNG].minutes);
             _printf(0, LCD_SEG_L2_1_0, "%02u", sSwatch_time[SW_DISPLAYNG].seconds);
         }
+        /* arrows: UP/DOWN record a lap while running, scroll the laps
+           when stopped */
+        menu_arrows(sSwatch_conf.state == SWATCH_MODE_ON
+                    || sSwatch_conf.laps != 0);
     }
     if (sSwatch_conf.state != SWATCH_MODE_OFF) {
         if (sSwatch_time[SW_COUNTING].cents == icon_stopwatch_on_cents) {
@@ -183,6 +187,7 @@ static void stopwatch_deactivated() {
     /* clean up screen */
     display_clear(0, 1);
     display_clear(0, 2);
+    menu_arrows(0);
     if (sSwatch_conf.state == SWATCH_MODE_ON) {
         sSwatch_conf.state = SWATCH_MODE_BACKGROUND;
     } else {

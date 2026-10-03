@@ -107,8 +107,7 @@ static void battery_activate(void)
     sys_messagebus_register(&battery_event, SYS_MSG_BATT);
 
     /* arrows: UP/DOWN switch between percent and days */
-    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_ON);
+    menu_arrows(1);
 
     /* refresh display */
     display_battery();
@@ -130,8 +129,7 @@ static void battery_deactivate(void)
 #endif
     display_symbol(0, LCD_SYMB_PERCENT, SEG_OFF);
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
+    menu_arrows(0);
 }
 
 void mod_battery_init(void)
