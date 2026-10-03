@@ -1,8 +1,9 @@
 """Snap-fit case for the eZ430-Chronos RF access point (USB dongle, white PCB).
 
 Two parts: a bottom tray holding the PCB and a lid. Detent bumps on the
-tray lip click into grooves in the lid skirt; a notch at the back takes a
-fingernail or a small screwdriver to open the case again.
+tray lip click into grooves in the lid skirt; a notch in the tray below the
+back edge of the lid takes a fingernail or a small screwdriver to lift the
+lid off again (blind, nothing can reach the PCB through it).
 
 Dongle dimensions and sources: ../reference/rf-access-point.md, values in
 common.DONGLE. Coordinates: x along the dongle, PCB edge at the USB plug is
@@ -32,6 +33,10 @@ BUMP_L = 8.0         # detent length along the side
 BUMP_FLAT = 0.8      # flat top of the detent
 BUMP_Z = 3.1         # detent centre above the parting plane
 TONGUE_SLOT = 0.6    # slots beside a detent let the lip flex inward
+
+PRY_W = 6.0          # pry notch for opening: width,
+PRY_DEPTH = 0.8      # depth into the 2 mm back wall (1.2 mm stay solid)
+PRY_H = 0.8          # and height below the lid edge
 
 # derived
 HW_IN = D["pcb_w"] / 2 + GAP                 # inner half width
@@ -97,6 +102,11 @@ def bottom():
             y = s * (HW_IN + LIP_T / 2)
             tray -= box(x, x + TONGUE_SLOT, y - LIP_T, y + LIP_T,
                         Z_SPLIT, Z_LIP + 1)
+    # pry notch at the back, in the tray below the lid edge: a screwdriver
+    # lifts the lid there and is stopped by the rest of the tray wall, it
+    # never reaches inside (the antenna is right behind the back end)
+    tray -= box(X_OUT_BACK - 1, X_OUT_BACK + PRY_DEPTH, -PRY_W / 2, PRY_W / 2,
+                Z_SPLIT - PRY_H, Z_SPLIT + 1)
     return tray
 
 
@@ -125,9 +135,6 @@ def lid():
     # window over the LED
     x, y = D["led"]
     cap -= Pos(x, y, Z_TOP) * Cylinder(D["led_hole"] / 2, 2 * TOP + 2)
-    # pry notch at the back
-    cap -= box(X_OUT_BACK - 1, X_IN_BACK - LIP_T - LIP_GAP + 0.01,
-               -2.5, 2.5, Z_SPLIT - 1, Z_SPLIT + 0.8)
     return cap
 
 
