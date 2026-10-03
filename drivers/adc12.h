@@ -61,8 +61,8 @@ extern uint16_t adc12_single_conversion(uint16_t ref, uint16_t sht, uint16_t cha
 
 // *************************************************************************************************
 // Global Variable section
-extern uint16_t adc12_result;
-extern uint8_t  adc12_data_ready;
+extern volatile uint16_t adc12_result;
+extern volatile uint8_t  adc12_data_ready;
 
 
 // *************************************************************************************************
