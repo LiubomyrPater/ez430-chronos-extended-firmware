@@ -13,7 +13,8 @@ done by whoever prints the part.
 | Path | Content |
 |---|---|
 | `models/<name>.py` | one model per file, `build()` returns a Part (or `{suffix: Part}`) |
-| `common.py` | shared print parameters: walls, clearances, fillets, measured watch sizes |
+| `common.py` | shared print parameters: walls, clearances, fillets, measured sizes |
+| `reference/` | dimensions of the parts the models fit, with sources |
 | `build.py` | exports every model to `out/<name>.step`, `.stl` and a `.png` preview |
 | `tools/render.py` | offscreen PNG render of an STL/STEP (VTK) |
 | `out/` | generated files, not in git |
@@ -50,6 +51,6 @@ Arch: `uv` from the installer or `pacman -S uv`. macOS: `brew install uv`.
 
 ## Models
 
-| Model | Status |
-|---|---|
-| — | none yet |
+| Model | Parts | Status |
+|---|---|---|
+| [dongle_case](models/dongle_case.py) | `bottom`, `lid` | snap-fit case for the RF access point ([dimensions](reference/rf-access-point.md)), not printed yet |
