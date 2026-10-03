@@ -140,6 +140,13 @@ DATA["CONFIG_BUTTONS_SHORT_PRESS_TIME"] = {
     "help": "Short button press time (in multiples of 1/20 second)",
 }
 
+DATA["CONFIG_MENU_STAR_TO_CLOCK"] = {
+    "name": "STAR returns to the clock",
+    "default": True,
+    'depends': [ 'CONFIG_MOD_CLOCK' ],
+    "help": "In a module, a short STAR goes straight back to the clock screen; on the clock screen STAR opens the menu, starting at the module used last. If the menu is left open without choosing, it returns to the clock after 10 s.",
+}
+
 DATA["CONFIG_BUTTONS_SWAP_UP_AND_DOWN"] = {
     "name": "Swap the up and down buttons",
     "type": "bool",
