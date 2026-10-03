@@ -3,7 +3,7 @@
 Backlight module `modules/backlight.c` (`make config` → Backlight,
 `CONFIG_MOD_BACKLIGHT`). Menu behaviour added and verified on the watch on
 2026-10-01 (commits 4dffd88, 992f070); extended to all modules on 2026-10-02
-(**not checked on the watch yet**).
+(commit 237ecd7, works as planned on the watch, 2026-10-03).
 
 ## Usage
 
