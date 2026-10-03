@@ -23,8 +23,8 @@ WATCH = {}
 # TI user's guide and part datasheets, see reference/rf-access-point.md.
 # x = 0 at the PCB edge with the USB plug, y centred, PCB bottom z = 0.
 DONGLE = {
-    "pcb_l": 29.9,        # PCB length (drawing scaled to the 12.0 mm plug)
-    "pcb_w": 15.0,        # PCB width (same)
+    "pcb_l": 30.0,        # PCB length, measured (drawing: 29.9)
+    "pcb_w": 15.0,        # PCB width, measured
     "pcb_t": 0.8,         # PCB thickness (BOM)
     "plug_w": 12.0,       # USB A plug shell (USB 2.0 standard, Lumberg 2410 07)
     "plug_h": 4.5,        # plug shell height, sits on the PCB top side

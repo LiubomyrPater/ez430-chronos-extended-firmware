@@ -37,8 +37,8 @@ dimensions. It was scaled with the USB plug shell, which is 12.00 mm wide
 
 | Item | Value | Source |
 |---|---|---|
-| PCB length | 29.9 mm (≈ 30) | drawing, scaled ⚠ measure |
-| PCB width | 15.0 mm | drawing, scaled ⚠ measure |
+| PCB length | 30.0 mm | measured 2026-10-03 (drawing, scaled: 29.9) |
+| PCB width | 15.0 mm | measured 2026-10-03 (drawing, scaled: 15.0) |
 | PCB thickness | 0.8 mm, 4 layers | BOM: "PCB, 4 layers, 0.8 mm thick" |
 | Plug shell | 12.00 × 4.50 mm | Lumberg 2410 07 |
 | Plug position | top side, centred across the PCB | drawing, photos |
@@ -71,4 +71,4 @@ Bottom side: MSP430F5509 (U1, QFN48 7 × 7 mm, max 1.0 mm), 32 kHz crystal
   wall and is boxed in by the lid opening.
 - Only plastic around the antenna; the keep-out of the PCB is respected
   (no metal parts or screws).
-- Outside size about 33.3 × 19.4 × 9.7 mm, the plug sticks out 12.3 mm.
+- Outside size about 33.4 × 19.4 × 9.7 mm, the plug sticks out 12.3 mm.
