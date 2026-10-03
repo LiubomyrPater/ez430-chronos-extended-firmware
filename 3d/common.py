@@ -1,15 +1,12 @@
-"""Shared parameters for 3D printed parts (millimetres).
+"""Shared design parameters for 3D printed parts (millimetres).
 
-Adjust to the printer and filament once a test print shows the real fit.
+Slicing is not part of this repository; these values only shape the models.
+Fits depend on the printer, adjust the clearances after a test print.
 """
 
-# printer
-NOZZLE = 0.4
-LAYER = 0.2
-
-# walls and floors
-WALL = 1.6          # 4 perimeters
-FLOOR = 1.2         # 6 layers
+# walls and floors (strong enough with a common 0.4 mm nozzle)
+WALL = 1.6
+FLOOR = 1.2
 
 # fits (gap per side)
 CLEARANCE = 0.2     # sliding / snug fit

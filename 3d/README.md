@@ -1,8 +1,12 @@
 # 3D printed parts
 
-Parts for the eZ430-Chronos (stands, holders, …), modelled as code with
-[build123d](https://build123d.readthedocs.io/) (fillets, chamfers, ISO
-threads via bd_warehouse) and sliced with PrusaSlicer.
+Only parts needed for the eZ430-Chronos project (stands, holders, …),
+modelled as code with [build123d](https://build123d.readthedocs.io/)
+(fillets, chamfers, ISO threads via bd_warehouse).
+
+The repository holds the models and exports **STEP and STL**. Slicing is not
+part of it: the slicer profile depends on the printer and filament, so it is
+done by whoever prints the part.
 
 ## Layout
 
@@ -33,13 +37,13 @@ uv venv --python 3.12 ~/cad
 uv pip install --python ~/cad build123d bd_warehouse ocp_vscode vtk
 ```
 
-Arch: `uv` from the installer or `pacman -S uv`; PrusaSlicer from pacman.
-macOS: `brew install uv` and `brew install --cask prusaslicer`.
+Arch: `uv` from the installer or `pacman -S uv`. macOS: `brew install uv`.
 
 ## Print notes
 
 - Clearances in `common.py`: 0.2 mm per side for a snug fit, 0.4 mm for an
-  easy fit; check with a test print and adjust once.
+  easy fit. They depend on the printer; adjust after a test print if a part
+  is too tight or too loose.
 - Printed threads work from about M8; for M2–M5 use heat-set inserts or nut
   traps instead.
 - Small chamfer on bottom edges against elephant foot.
