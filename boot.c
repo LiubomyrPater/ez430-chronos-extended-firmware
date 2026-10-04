@@ -45,7 +45,6 @@
 #define ALL_BUTTONS         0x1F
 #define PORTS_BTN_DOWN_PIN (BIT0)
 
-#ifdef CONFIG_RTC_SET_ON_FLASH
 /* Date and time of flashing. contrib/ChronosTool.py finds this structure by
    its magic and fills in the time right before sending it. It is placed in
    its own section at the top of flash (see CMakeLists.txt), so it is sent
@@ -107,7 +106,6 @@ static void apply_flash_time(void)
     FCTL1 = FWKEY;
     FCTL3 = FWKEY | LOCK;
 }
-#endif
 
 
 void initialize_aclk()
@@ -239,10 +237,8 @@ static void crt_0042(void)
     /* Configure CPU clock for 12MHz */
     initialize_cpu_12mhz();
 
-#ifdef CONFIG_RTC_SET_ON_FLASH
     /* Set time of flashing (RTC runs from ACLK, which is stable now) */
     apply_flash_time();
-#endif
 
     /* Configure buttons for input */
     initialize_buttons();

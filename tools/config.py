@@ -98,13 +98,6 @@ DATA["CONFIG_RTC_DST_HOUR_FALL"] = {
 
 # TIMER0 DRIVER ##############################################################
 
-DATA["CONFIG_RTC_SET_ON_FLASH"] = {
-    "name": "Set time when flashing over radio",
-    "default": True,
-    'depends': [ 'CONFIG_RTC_IRQ' ],
-    "help": "make radio-install stores the computer's local date and time in the firmware, which is applied once on the first boot after flashing",
-}
-
 
 DATA["TEXT_TIMER"] = {
     "name": "Timer0 driver",
@@ -140,19 +133,6 @@ DATA["CONFIG_BUTTONS_SHORT_PRESS_TIME"] = {
     "help": "Short button press time (in multiples of 1/20 second)",
 }
 
-DATA["CONFIG_MENU_STAR_TO_CLOCK"] = {
-    "name": "STAR returns to the clock",
-    "default": True,
-    'depends': [ 'CONFIG_MOD_CLOCK' ],
-    "help": "In a module, a short STAR goes straight back to the clock screen; on the clock screen STAR opens the menu, starting at the module used last. If the menu is left open without choosing, it returns to the clock after 10 s.",
-}
-
-DATA["CONFIG_UI_ARROWS"] = {
-    "name": "Arrows show UP/DOWN functions",
-    "default": True,
-    "help": "The up/down arrow symbols are on while UP/DOWN change something on the screen: in edit modes (setting the time, alarm, ...), in the stopwatch (laps) and in the battery screen.",
-}
-
 DATA["CONFIG_BUTTONS_SWAP_UP_AND_DOWN"] = {
     "name": "Swap the up and down buttons",
     "type": "bool",
@@ -172,38 +152,7 @@ DATA["CONFIG_BATTERY_MONITOR"] = {
     "name": "Background Battery Monitor",
     "default": False,
     'depends': [ 'CONFIG_RTC_IRQ' ],
-    "help": "Measures the battery voltage under load at start and once a day (see below) and shows a warning symbol on the clock screen when it is low.",
-}
-
-DATA["CONFIG_BATTERY_WARN_VOLTAGE"] = {
-    "name": "Battery warning: symbol on below (10 mV)",
-    "type": "text",
-    "default": 260,
-    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
-    "help": "Below this voltage under load (in 10 mV, 260 = 2.60 V, about 10 % left on a CR2032) the battery symbol is shown on the clock screen: replace the battery soon.",
-}
-
-DATA["CONFIG_BATTERY_CRITICAL_VOLTAGE"] = {
-    "name": "Battery warning: symbol blinks below (10 mV)",
-    "type": "text",
-    "default": 230,
-    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
-    "help": "Below this voltage under load (in 10 mV, 230 = 2.30 V) the battery symbol blinks: the voltage measurement (2.0 V reference), sensors, radio and display contrast are no longer reliable.",
-}
-
-DATA["CONFIG_BATTERY_LOAD_TEST"] = {
-    "name": "Daily battery test under load",
-    "default": True,
-    'depends': [ 'CONFIG_BATTERY_MONITOR' ],
-    "help": "After start and once a day measure the battery voltage while the backlight is on for about 0.25 s (a short flash). A weak cell drops much more under load; the remaining capacity and the warning are based on this value. The battery screen also runs the test when it is opened.",
-}
-
-DATA["CONFIG_BATTERY_LOAD_TEST_HOUR"] = {
-    "name": "Hour of the daily battery test",
-    "type": "text",
-    "default": 12,
-    'depends': [ 'CONFIG_BATTERY_LOAD_TEST' ],
-    "help": "Hour (0-23) at which the daily load test runs (the backlight flashes briefly).",
+    "help": "Measures the battery voltage under load at start and once a day at 12:00 and shows a warning symbol on the clock screen when it is low (on below 2.60 V, blinking below 2.30 V).",
 }
 
 # TEMPERATURE SENSOR DRIVER ##################################################

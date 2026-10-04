@@ -41,10 +41,8 @@
    sorted by menu_order this is the clock */
 static struct menu *menu_head;
 
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
 /* last module left with STAR, the menu opens there from the clock */
 static struct menu *menu_last_item;
-#endif
 
 /* Menu mode stuff */
 static struct {
@@ -149,13 +147,8 @@ static void menumode_select(void)
 
 void menumode_cancel(void)
 {
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
     /* menu left open without choosing: always back to the clock */
     menumode.item = menu_head;
-#else
-    // Restore to original menu item
-    menumode.item = menumode.start_item;
-#endif
     menumode_select();
 }
 
@@ -188,12 +181,10 @@ static void menumode_start(void)
     if (menumode.item->deactivate_fn)
         menumode.item->deactivate_fn();
 
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
     /* from the clock: start at the module used last (a timeout still
        returns to the clock, see menumode_cancel) */
     if (menumode.item == menu_head && menu_last_item)
         menumode.item = menu_last_item;
-#endif
 
     /* enable edit mode */
     menumode.enabled = 1;
@@ -250,7 +241,6 @@ static void menumode_handler(void)
     }
 }
 
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
 /* leave the current module and go straight back to the clock */
 void menu_go_home(void)
 {
@@ -268,7 +258,6 @@ void menu_go_home(void)
     if (menumode.item->activate_fn)
         menumode.item->activate_fn();
 }
-#endif
 
 static void menuitem_handler(void) {
     if (ports_button_pressed(PORTS_BTN_LSTAR, 1)) {
@@ -276,12 +265,10 @@ static void menuitem_handler(void) {
             menumode.item->lstar_btn_fn();
 
     } else if (ports_button_pressed(PORTS_BTN_STAR, !!(menumode.item->lstar_btn_fn))) {
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
         /* in a module: STAR goes back to the clock, on the clock: menu */
         if (menumode.item != menu_head)
             menu_go_home();
         else
-#endif
             menumode_start();
 
     } else if (ports_button_pressed(PORTS_BTN_LNUM, 1)) {
@@ -320,10 +307,8 @@ void menu_timeout_poll(void) {
 
 void menu_arrows(uint8_t on)
 {
-#ifdef CONFIG_UI_ARROWS
     display_symbol(0, LCD_SYMB_ARROW_UP, (on ? SEG_ON : SEG_OFF) | BLINK_OFF);
     display_symbol(0, LCD_SYMB_ARROW_DOWN, (on ? SEG_ON : SEG_OFF) | BLINK_OFF);
-#endif
 }
 
 uint8_t menu_is_active(void)

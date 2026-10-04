@@ -23,13 +23,12 @@ Backlight module `modules/backlight.c` (`make config` → Backlight,
 | ✱ (menu), then BL | the same |
 | no button pressed for 10 s (menu, edit mode or module) | off |
 
-## Options (`make config` → Backlight)
+## Settings
 
-| Option | Default | Meaning |
-|---|---|---|
-| Keep backlight on until back on the clock screen (`CONFIG_MOD_BACKLIGHT_MENU`) | on | the behaviour above; off: only 5 s after BL |
-| Seconds to keep backlight on after returning to the clock (`..._MENU_LINGER`) | 1 | the light stays on 1–2 s (the RTC counts whole seconds) |
-| Seconds without button press to turn backlight off anyway (`..._MENU_IDLE`) | 10 | safety limit |
+Built in (no options since 2026-10-04), constants in `modules/backlight.c`:
+`BACKLIGHT_LINGER` 1 s after returning to the clock (1–2 s, the RTC counts
+whole seconds), `BACKLIGHT_IDLE` 10 s without a button press. `make config`
+only switches the Backlight module on or off.
 
 ## Button fix
 

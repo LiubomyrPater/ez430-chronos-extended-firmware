@@ -35,7 +35,7 @@ Display:
 
   Slow: one second on, one off. Fast: hardware blinking of the LCD
   (~2 Hz, no extra power). "Moving" = the altitude changed by at least
-  2 m within 10 s (option), for 4 s in a row so a door slam does not count;
+  2 m within 10 s, for 4 s in a row so a door slam does not count;
   it is shown for 10 s more after it stopped. A new pressure value comes
   every 2 s (temperature, then pressure, each step handled on the next
   one-second wake-up).
@@ -62,12 +62,10 @@ hiking) needs no QNH. Over hours, weather changes still shift the reading
 - mmHg: 1 Pa = 0.00750062 mmHg, computed as `p * 3/4 + p / 16129` (error
   < 0.01 mmHg).
 
-## Options (`make config` → Altitude)
+## Settings
 
-| Option | Default |
-|---|---|
-| Fast arrow when moving back (`CONFIG_MOD_ALTITUDE_TREND`) | on |
-| Fast arrow: altitude change in 10 s (`CONFIG_MOD_ALTITUDE_TREND_CM`, cm) | 200 |
+The movement indicator is built in; its threshold is `TREND_CM` (200 cm
+within 10 s) in `modules/altitude.c`.
 
 ## Battery
 

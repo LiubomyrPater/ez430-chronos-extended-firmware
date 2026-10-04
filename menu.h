@@ -112,14 +112,13 @@ uint8_t menu_is_active(void);
 
 /*!
     \brief Both arrows on while UP/DOWN change or scroll something on the
-    screen; turn them off in the deactivate function. Does nothing
-    without CONFIG_UI_ARROWS.
+    screen; turn them off in the deactivate function.
 */
 void menu_arrows(uint8_t on);
 
 /*!
     \brief Leave the current module and go back to the clock screen (as a
-    short STAR in a module does). Only with CONFIG_MENU_STAR_TO_CLOCK.
+    short STAR in a module does).
 */
 void menu_go_home(void);
 

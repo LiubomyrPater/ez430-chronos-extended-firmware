@@ -291,13 +291,11 @@ static void edit_end() {/* turn off only SOME blinking segments */
 
     rtca_start();
 
-#ifdef CONFIG_MENU_STAR_TO_CLOCK
     /* opened from the menu entry: back to the clock screen */
     if (edit_from_set) {
         edit_from_set = 0;
         menu_go_home();
     }
-#endif
 }
 
 static void edit_cancel()

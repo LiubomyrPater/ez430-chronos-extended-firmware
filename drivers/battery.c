@@ -70,12 +70,8 @@ struct _battery_info battery_info;
 static uint8_t battery_lvl;
 
 /* thresholds in 10 mV, with 50 mV hysteresis when the voltage recovers */
-#ifndef CONFIG_BATTERY_WARN_VOLTAGE
-#define CONFIG_BATTERY_WARN_VOLTAGE 260
-#endif
-#ifndef CONFIG_BATTERY_CRITICAL_VOLTAGE
-#define CONFIG_BATTERY_CRITICAL_VOLTAGE 230
-#endif
+#define BATTERY_WARN_VOLTAGE     260     /* symbol on: replace soon */
+#define BATTERY_CRITICAL_VOLTAGE 230     /* symbol blinks: unreliable */
 #define BATTERY_HYSTERESIS 5
 
 /* Remaining capacity of a CR2032 over its voltage at a light load (as in
@@ -148,14 +144,14 @@ static uint16_t battery_read(void)
    (e.g. after cold); shown by the clock module */
 static void battery_update_level(uint16_t voltage)
 {
-    if (voltage < CONFIG_BATTERY_CRITICAL_VOLTAGE)
+    if (voltage < BATTERY_CRITICAL_VOLTAGE)
         battery_lvl = BATTERY_LEVEL_CRITICAL;
-    else if (voltage < CONFIG_BATTERY_WARN_VOLTAGE) {
+    else if (voltage < BATTERY_WARN_VOLTAGE) {
         if (battery_lvl != BATTERY_LEVEL_CRITICAL ||
-            voltage >= CONFIG_BATTERY_CRITICAL_VOLTAGE + BATTERY_HYSTERESIS)
+            voltage >= BATTERY_CRITICAL_VOLTAGE + BATTERY_HYSTERESIS)
             battery_lvl = BATTERY_LEVEL_LOW;
     } else if (battery_lvl == BATTERY_LEVEL_OK ||
-               voltage >= CONFIG_BATTERY_WARN_VOLTAGE + BATTERY_HYSTERESIS) {
+               voltage >= BATTERY_WARN_VOLTAGE + BATTERY_HYSTERESIS) {
         battery_lvl = BATTERY_LEVEL_OK;
     }
 }

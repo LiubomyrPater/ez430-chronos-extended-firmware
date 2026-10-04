@@ -20,9 +20,6 @@ and the clock is already running with that time on the BOOT screen.
 
 ## Options
 
-- `make config` → RTC → "Set time when flashing over radio"
-  (`CONFIG_RTC_SET_ON_FLASH`, default on). When off, the firmware contains
-  no time block and the script says so.
 - `python3 contrib/ChronosTool.py --no-time rfbsl openchronos.txt` (`-T`):
   flash without setting the time.
 - `--time-offset SECONDS`: seconds added to the computer's time (default 1),

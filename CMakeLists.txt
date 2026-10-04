@@ -86,7 +86,7 @@ target_include_directories(${openchronos_binary_filename} PRIVATE
     . ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(${openchronos_binary_filename} m)
 
-# flash_time block of boot.c (CONFIG_RTC_SET_ON_FLASH) at the top of flash,
+# flash_time block of boot.c (time set when flashing) at the top of flash,
 # right below the interrupt vectors at 0xff80
 target_link_options(${openchronos_binary_filename} PRIVATE
     -Wl,--section-start=.flash_time=0xff6e)

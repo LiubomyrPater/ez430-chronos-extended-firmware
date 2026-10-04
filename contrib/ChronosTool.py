@@ -699,7 +699,7 @@ q""")
         print("Reading firmware file")
         data.importtxt( txtdata )
         if opt.settime and not data.split_flash_time():
-            print("Firmware has no flash time block (CONFIG_RTC_SET_ON_FLASH), time will not be set")
+            print("Firmware has no flash time block (older firmware), time will not be set")
 
         input("Hit enter to start update process. (or Ctrl+C to exit)")
 

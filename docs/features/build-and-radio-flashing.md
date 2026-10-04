@@ -57,7 +57,7 @@ on the RESET entry goes straight into the updater. # reboots, and the boot
 code sees DOWN still held as if it was pressed on the BOOT screen. Nothing
 was implemented for this; it just follows from the two steps above.
 
-With the default `CONFIG_RTC_SET_ON_FLASH` the watch also gets the
+The watch also gets the
 computer's time, see [time-on-flash.md](time-on-flash.md).
 
 If it fails, run it again. To see the communication with the dongle:

@@ -26,8 +26,12 @@
 #include "menu.h"
 #include "drivers/ports.h"
 
+/* seconds the backlight stays on after returning to the clock screen (the
+   RTC counts whole seconds, so 1-2 s), and without any button press */
+#define BACKLIGHT_LINGER 1
+#define BACKLIGHT_IDLE   10
+
 static uint8_t backlight_sec = 0;
-#ifdef CONFIG_MOD_BACKLIGHT_MENU
 static uint8_t backlight_idle_sec = 0;
 
 #ifdef CONFIG_MOD_CLOCK
@@ -45,22 +49,19 @@ static uint8_t backlight_keep_on(void)
 	return menu_is_active();
 #endif
 }
-#endif
 
 static void backlight_timer(enum sys_message msg)
 {
-#ifdef CONFIG_MOD_BACKLIGHT_MENU
 	/* keep the backlight on until back on the clock screen, then for
-	   CONFIG_MOD_BACKLIGHT_MENU_LINGER more seconds. Switch off anyway if
-	   no button was pressed for CONFIG_MOD_BACKLIGHT_MENU_IDLE seconds. */
+	   BACKLIGHT_LINGER more seconds. Switch off anyway if no button was
+	   pressed for BACKLIGHT_IDLE seconds. */
 	if (backlight_keep_on()) {
-		if (++backlight_idle_sec < CONFIG_MOD_BACKLIGHT_MENU_IDLE) {
-			backlight_sec = CONFIG_MOD_BACKLIGHT_MENU_LINGER + 1;
+		if (++backlight_idle_sec < BACKLIGHT_IDLE) {
+			backlight_sec = BACKLIGHT_LINGER + 1;
 			return;
 		}
 		backlight_sec = 1;
 	}
-#endif
 
 	if (--backlight_sec == 0) {
 		sys_messagebus_unregister(&backlight_timer, SYS_MSG_RTC_SECOND);
@@ -71,9 +72,7 @@ static void backlight_timer(enum sys_message msg)
 
 static void backlight_button(enum sys_message msg)
 {
-#ifdef CONFIG_MOD_BACKLIGHT_MENU
 	backlight_idle_sec = 0;
-#endif
 
 	if (backlight_sec == 0 && ports_button_pressed_peek(PORTS_BTN_BL_PIN, 0)) {
 		sys_messagebus_register(&backlight_timer, SYS_MSG_RTC_SECOND);

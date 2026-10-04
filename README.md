@@ -93,7 +93,7 @@ make radio-install
 
 6) Press any button except DOWN and you should be up and running the new firmware.
 
-With CONFIG_RTC_SET_ON_FLASH enabled (default), the watch is set to the
+The watch is set to the
 computer's local date and time on the first boot after flashing, see
 [docs/features/time-on-flash.md](docs/features/time-on-flash.md).
 

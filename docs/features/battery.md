@@ -36,7 +36,7 @@ under load (the backlight flashes for about 0.25 s), then 4 times at rest
 | When | What |
 |---|---|
 | start (after flashing or reset) | under load (short backlight flash) |
-| every day at 12:00 (`CONFIG_BATTERY_LOAD_TEST_HOUR`) | under load |
+| every day at 12:00 | under load |
 | opening BATT | under load, then at rest |
 
 There is no measurement every minute any more (the old per-minute
@@ -62,11 +62,11 @@ Battery driver:
 
 | Option | Default |
 |---|---|
-| Background Battery Monitor (`CONFIG_BATTERY_MONITOR`) | on: measurements at start / daily and the warning |
-| Battery warning: symbol on below (`CONFIG_BATTERY_WARN_VOLTAGE`, 10 mV) | 260 |
-| Battery warning: symbol blinks below (`CONFIG_BATTERY_CRITICAL_VOLTAGE`, 10 mV) | 230 |
-| Daily battery test under load (`CONFIG_BATTERY_LOAD_TEST`) | on |
-| Hour of the daily battery test (`CONFIG_BATTERY_LOAD_TEST_HOUR`) | 12 |
+| Background Battery Monitor (`CONFIG_BATTERY_MONITOR`) | on: measurements at start / daily at 12:00 and the warning |
+
+The thresholds (2.60 / 2.30 V, `BATTERY_WARN_VOLTAGE` /
+`BATTERY_CRITICAL_VOLTAGE` in `drivers/battery.c`) and the daily test at
+12:00 are built in since 2026-10-04.
 
 Battery Display: the module, "Show voltage" (line 2) and "Expected battery
 life in days" (365).

@@ -19,12 +19,8 @@ checked on the watch on 2026-10-03.
 - To go from one module to another: ✱ (clock), ✱ (menu at the last
   module), UP/DOWN, ✱.
 
-## Option
-
-`make config` → Ports driver → "STAR returns to the clock"
-(`CONFIG_MENU_STAR_TO_CLOCK`, default on, needs the clock module). Off: the
-original behaviour (✱ opens the menu everywhere, a menu timeout returns to
-the module it was opened from).
+Built in (no option since 2026-10-04, `make config` only holds user
+preferences).
 
 ## How it works
 

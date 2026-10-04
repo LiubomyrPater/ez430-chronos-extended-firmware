@@ -64,7 +64,6 @@ void rtca_init(void)
     rtca_time.sec = 59; // So we can see the watch is working after reset
 
 #ifdef CONFIG_RTC_IRQ
-#ifdef CONFIG_RTC_SET_ON_FLASH
     /* RTC already running in calendar mode: it was started by the boot
        code with the time of flashing, keep it */
     if ((RTCCTL01 & (RTCMODE | RTCHOLD)) == RTCMODE) {
@@ -80,7 +79,6 @@ void rtca_init(void)
 
         RTCCTL01 |= RTCRDYIE | RTCAIE;
     } else
-#endif
     {
         /* Enable calendar mode (date/time registers are automatically reset)
         and enable read ready interrupts

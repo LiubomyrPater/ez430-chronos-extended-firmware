@@ -29,10 +29,7 @@ both directions always work. Tried and dropped: one arrow at the end of a
 list, and arrows blinking alternately in the modules (too busy, and
 different from the menu).
 
-## Option
-
-`make config` → Ports driver → "Arrows show UP/DOWN functions"
-(`CONFIG_UI_ARROWS`, default on). Off: no arrows in these screens.
+Built in (no option since 2026-10-04).
 
 ## How it works
 
