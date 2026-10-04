@@ -33,3 +33,5 @@ default). In the menu before BL:
 - Ranges ±2/4/8/16 g, filter bandwidth 7.81–250 Hz (data rate twice the
   bandwidth). No FIFO, every sample is read over SPI.
 - Size: driver ~480 bytes, test screen ~400 bytes of flash.
+- Used by the spirit level, see [level.md](level.md); more ideas in
+  [../ideas/accelerometer.md](../ideas/accelerometer.md).

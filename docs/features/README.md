@@ -15,3 +15,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Arrows for UP/DOWN](ui-arrows.md) | ▲▼ on while UP/DOWN change or scroll something (edit modes, stopwatch, battery) |
 | [Setting the time and date](time-setting.md) | own menu entry SEt:dt at the end of the menu, no long ✱ on the clock, saving without changes keeps the seconds |
 | [Accelerometer](accelerometer.md) | BMA250 driver for the white PCB, test screen AXYZ (X/Y/Z in mg) |
+| [Spirit level](level.md) | LEVEL: tilt in mm/m on both axes, beep when level along 12–6, calibration by turning 180° |
