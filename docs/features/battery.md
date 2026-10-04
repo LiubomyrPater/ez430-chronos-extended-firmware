@@ -14,7 +14,7 @@ under load (the backlight flashes for about 0.25 s), then 4 times at rest
 | Line / button | Shows |
 |---|---|
 | Line 1 | estimated remaining capacity, e.g. ` 90 %` |
-| **UP / DOWN** (▲▼ blink alternately, see [arrows](ui-arrows.md)) | line 1: percent ↔ estimated days until replacement, e.g. `328d` |
+| **UP / DOWN** (▲▼ on, see [arrows](ui-arrows.md)) | line 1: percent ↔ estimated days until replacement, e.g. `328d` |
 | Line 2 | voltage under load, e.g. `L 2.95` |
 | **#** | line 2: under load (`L`) ↔ at rest |
 

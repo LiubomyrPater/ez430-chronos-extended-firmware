@@ -143,16 +143,29 @@ static void altitude_event(enum sys_message msg)
 	if (altitude_active) {
 		altitude_display();
 	}
-#ifdef CONFIG_MOD_CLOCK
-	else if (clock_is_active() && !menu_is_active()) {
-		/* running in the background: blink the arrows alternately on
-		   the clock screen (not in its edit mode, not in the menu) */
-		altitude_blink = !altitude_blink;
-		display_symbol(0, LCD_SYMB_ARROW_UP, altitude_blink ? SEG_ON : SEG_OFF);
-		display_symbol(0, LCD_SYMB_ARROW_DOWN, altitude_blink ? SEG_OFF : SEG_ON);
-	}
-#endif
 }
+
+#ifdef CONFIG_MOD_CLOCK
+/* running in the background: on the clock screen (not in its edit mode,
+   not in the menu) blink the arrow of the relative altitude: up above,
+   down below the zero point, both at the zero point (within 0.5 m) */
+static void altitude_tick(enum sys_message msg)
+{
+	enum display_segstate up, down;
+
+	if (altitude_active || !clock_is_active() || menu_is_active())
+		return;
+
+	altitude_blink = !altitude_blink;
+	up = down = altitude_blink ? SEG_ON : SEG_OFF;
+	if (rel_cm >= 50)
+		down = SEG_OFF;
+	else if (rel_cm <= -50)
+		up = SEG_OFF;
+	display_symbol(0, LCD_SYMB_ARROW_UP, up);
+	display_symbol(0, LCD_SYMB_ARROW_DOWN, down);
+}
+#endif
 
 static void altitude_switch_on(void)
 {
@@ -161,6 +174,9 @@ static void altitude_switch_on(void)
 	rel_cm = 0;
 
 	sys_messagebus_register(&altitude_event, SYS_MSG_PS_INT);
+#ifdef CONFIG_MOD_CLOCK
+	sys_messagebus_register(&altitude_tick, SYS_MSG_RTC_SECOND);
+#endif
 	ps_start();
 }
 
@@ -171,6 +187,9 @@ static void altitude_switch_off(void)
 	rel_cm = 0;
 
 	sys_messagebus_unregister_all(&altitude_event);
+#ifdef CONFIG_MOD_CLOCK
+	sys_messagebus_unregister_all(&altitude_tick);
+#endif
 	ps_stop();
 }
 

@@ -30,7 +30,6 @@
 // Include section
 
 #include "menu.h"
-#include "messagebus.h"
 
 #include "drivers/ports.h"
 #include "drivers/display.h"
@@ -195,8 +194,7 @@ static void menumode_start(void)
     display_chars(0, LCD_SEG_L1_3_0, "MENU", SEG_SET);
 #endif
 
-    /* turn on up/down symbols (steady, a module may have them blinking) */
-    menu_arrows(0);
+    /* turn on up/down symbols */
     display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON);
     display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_ON);
 
@@ -244,7 +242,6 @@ static void menu_go_home(void)
 
     display_clear(0, 1);
     display_clear(0, 2);
-    menu_arrows(0);
     display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
     display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
 
@@ -301,33 +298,11 @@ void menu_timeout_poll(void) {
     }
 }
 
-#ifdef CONFIG_UI_ARROWS
-static uint8_t arrows_on;
-static uint8_t arrows_up;
-
-/* every second: show the other arrow */
-static void arrows_tick(enum sys_message msg)
-{
-    arrows_up = !arrows_up;
-    display_symbol(0, LCD_SYMB_ARROW_UP, arrows_up ? SEG_ON : SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, arrows_up ? SEG_OFF : SEG_ON);
-}
-#endif
-
 void menu_arrows(uint8_t on)
 {
 #ifdef CONFIG_UI_ARROWS
-    if (on && !arrows_on) {
-        arrows_on = 1;
-        arrows_up = 0;
-        arrows_tick(SYS_MSG_NONE);
-        sys_messagebus_register(&arrows_tick, SYS_MSG_RTC_SECOND);
-    } else if (!on && arrows_on) {
-        arrows_on = 0;
-        sys_messagebus_unregister_all(&arrows_tick);
-        display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
-        display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
-    }
+    display_symbol(0, LCD_SYMB_ARROW_UP, on ? SEG_ON : SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, on ? SEG_ON : SEG_OFF);
 #endif
 }
 
@@ -409,8 +384,8 @@ void menu_editmode_start(void (* complete_fn)(void),
     /* select the first item */
     menu_editmode.items[0].select();
 
-    /* edited values wrap around: the arrows blink alternately; they are
-       turned off again before the module's complete/cancel function,
-       which may redraw its own symbols */
+    /* arrows on while UP/DOWN change the value; turned off again before
+       the module's complete/cancel function, which may redraw its own
+       symbols */
     menu_arrows(1);
 }
