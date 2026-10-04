@@ -64,6 +64,47 @@ static uint32_t filter;
 static int32_t zero_cm;
 static int32_t rel_cm;
 
+#ifdef CONFIG_MOD_ALTITUDE_TREND
+/* movement: change of the altitude within 10 s (6 values, every 2 s) */
+#define TREND_N     6
+#define TREND_HOLD  5   /* keep showing it for 10 s after it stopped */
+static int32_t trend_hist[TREND_N];
+static uint8_t trend_count;         /* values in trend_hist */
+static uint8_t trend_pos;           /* next entry = the oldest one */
+static int8_t trend_seen;           /* direction seen in the last check */
+static int8_t trend;                /* +1 up, -1 down, 0 none */
+static uint8_t trend_hold;
+
+static void trend_update(void)
+{
+	int32_t diff;
+	int8_t dir = 0;
+
+	diff = rel_cm - trend_hist[trend_pos];
+	trend_hist[trend_pos] = rel_cm;
+	if (++trend_pos == TREND_N)
+		trend_pos = 0;
+	if (trend_count < TREND_N) {
+		trend_count++;
+		return;
+	}
+
+	if (diff >= CONFIG_MOD_ALTITUDE_TREND_CM)
+		dir = 1;
+	else if (diff <= -CONFIG_MOD_ALTITUDE_TREND_CM)
+		dir = -1;
+
+	if (dir && dir == trend_seen) {
+		/* two checks in a row (4 s): a door slam is shorter */
+		trend = dir;
+		trend_hold = TREND_HOLD;
+	} else if (trend_hold && --trend_hold == 0) {
+		trend = 0;
+	}
+	trend_seen = dir;
+}
+#endif
+
 /* altitude in cm for pressure p in Pa (ISA, linear interpolation) */
 static int32_t altitude_cm(uint32_t p)
 {
@@ -89,6 +130,16 @@ static void altitude_display(void)
 	uint32_t p;
 	uint8_t up = 0, down = 0;
 
+	if (!altitude_on) {
+		/* switched off (long NUM): dashes, NUM switches it on again */
+		display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF | BLINK_OFF);
+		display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF | BLINK_OFF);
+		display_chars(0, LCD_SEG_L1_3_0, "----", SEG_SET);
+		display_clear(0, 2);
+		display_chars(0, LCD_SEG_L2_3_0, "----", SEG_SET);
+		return;
+	}
+
 	if (rel_cm >= 50) {
 		up = 1;
 		m = (rel_cm + 50) / 100;
@@ -97,8 +148,8 @@ static void altitude_display(void)
 		m = (-rel_cm + 50) / 100;
 	}
 
-	display_symbol(0, LCD_SYMB_ARROW_UP, up ? SEG_ON : SEG_OFF);
-	display_symbol(0, LCD_SYMB_ARROW_DOWN, down ? SEG_ON : SEG_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_UP, (up ? SEG_ON : SEG_OFF) | BLINK_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_DOWN, (down ? SEG_ON : SEG_OFF) | BLINK_OFF);
 	_printf(0, LCD_SEG_L1_3_0, "%4u", m);
 
 	display_clear(0, 2);
@@ -107,7 +158,7 @@ static void altitude_display(void)
 		return;
 	}
 	if (!filter_valid) {
-		/* off, or no measurement yet */
+		/* no measurement yet after switching on */
 		_printf(0, LCD_SEG_L2_4_0, "%5u", 0);
 		return;
 	}
@@ -139,6 +190,9 @@ static void altitude_event(enum sys_message msg)
 		filter_valid = 1;
 	}
 	rel_cm = alt - zero_cm;
+#ifdef CONFIG_MOD_ALTITUDE_TREND
+	trend_update();
+#endif
 
 	if (altitude_active) {
 		altitude_display();
@@ -147,21 +201,40 @@ static void altitude_event(enum sys_message msg)
 
 #ifdef CONFIG_MOD_CLOCK
 /* running in the background: on the clock screen (not in its edit mode,
-   not in the menu) blink the arrow of the relative altitude: up above,
-   down below the zero point, both at the zero point (within 0.5 m) */
+   not in the menu) blink the arrow of the side of the zero point slowly
+   (one second on, one off): up above, down below, both near the zero
+   point (within 0.5 m). With the movement option, moving back towards
+   the zero point adds the other arrow blinking fast (hardware blinking of
+   the LCD, 2 Hz), near the zero point only the arrow of the movement
+   blinks (slowly). */
 static void altitude_tick(enum sys_message msg)
 {
-	enum display_segstate up, down;
+	int8_t side = 0, move = 0;
+	enum display_segstate slow, up, down;
 
 	if (altitude_active || !clock_is_active() || menu_is_active())
 		return;
 
-	altitude_blink = !altitude_blink;
-	up = down = altitude_blink ? SEG_ON : SEG_OFF;
 	if (rel_cm >= 50)
-		down = SEG_OFF;
+		side = 1;
 	else if (rel_cm <= -50)
-		up = SEG_OFF;
+		side = -1;
+#ifdef CONFIG_MOD_ALTITUDE_TREND
+	move = trend;
+#endif
+
+	altitude_blink = !altitude_blink;
+	slow = (altitude_blink ? SEG_ON : SEG_OFF) | BLINK_OFF;
+
+	if (side == 0) {
+		up = (move >= 0) ? slow : SEG_OFF | BLINK_OFF;
+		down = (move <= 0) ? slow : SEG_OFF | BLINK_OFF;
+	} else {
+		enum display_segstate other = (move == -side)
+			? SEG_ON | BLINK_ON : SEG_OFF | BLINK_OFF;
+		up = (side > 0) ? slow : other;
+		down = (side < 0) ? slow : other;
+	}
 	display_symbol(0, LCD_SYMB_ARROW_UP, up);
 	display_symbol(0, LCD_SYMB_ARROW_DOWN, down);
 }
@@ -172,6 +245,12 @@ static void altitude_switch_on(void)
 	altitude_on = 1;
 	filter_valid = 0;
 	rel_cm = 0;
+#ifdef CONFIG_MOD_ALTITUDE_TREND
+	trend_count = 0;
+	trend_seen = 0;
+	trend = 0;
+	trend_hold = 0;
+#endif
 
 	sys_messagebus_register(&altitude_event, SYS_MSG_PS_INT);
 #ifdef CONFIG_MOD_CLOCK
@@ -215,8 +294,18 @@ static void altitude_deactivated()
 	display_clear(0, 1);
 	display_clear(0, 2);
 	display_symbol(0, LCD_UNIT_L1_M, SEG_OFF);
-	display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
-	display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF | BLINK_OFF);
+	display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF | BLINK_OFF);
+}
+
+/* NUM: switch on again after long NUM, with a new zero point */
+static void num_pressed(void)
+{
+	if (altitude_on)
+		return;
+
+	altitude_switch_on();
+	altitude_display();
 }
 
 /* long NUM: switch off */
@@ -242,7 +331,7 @@ void mod_altitude_init()
 	menu_add_entry("ALTI",
 				   &up_down_pressed,        /* up         */
 				   &up_down_pressed,        /* down       */
-				   NULL,                    /* num        */
+				   &num_pressed,            /* num        */
 				   NULL,                    /* star long  */
 				   &num_long_pressed,       /* num long   */
 				   NULL,                    /* up + down  */

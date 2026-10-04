@@ -10,8 +10,9 @@ sensors of both PCB versions (white: Bosch BMP085, black: VTI SCP1000).
 |---|---|
 | Open **ALTI** from the menu | the altimeter switches on; the current altitude becomes the zero point |
 | **UP** / **DOWN** | switch the pressure between hPa and mmHg |
-| **✱** | opens the menu as usual; the altimeter keeps running |
-| **long #** | switches the altimeter off (sensor stopped, zeros shown); opening ALTI again switches it on with a new zero point |
+| **✱** | back to the clock; the altimeter keeps running |
+| **long #** | switches the altimeter off (sensor stopped, `----` shown) |
+| **#** (when off) | switches it on again: zeros until the first measurement (a few seconds), the current altitude is the new zero point (reset the zero: long #, then #) |
 
 Display:
 
@@ -21,11 +22,23 @@ Display:
 - **Line 2**: air pressure, rounded to whole hPa (e.g. `1013`) or mmHg
   (e.g. `760`). `ERR 0` if the sensor does not respond.
 - While the altimeter runs in the background, the **clock screen** shows
-  the side of the zero point by a blinking arrow (one second on, one off):
-  **▲** above, **▼** below, **both together** at the zero point (within
-  ±0.5 m). Not in other modules, the menu or edit mode. A new pressure
-  value comes every 2 s (temperature, then pressure, each step handled on
-  the next one-second wake-up).
+  it with blinking arrows (not in other modules, the menu or edit mode):
+
+  | Situation | ▲ | ▼ |
+  |---|---|---|
+  | above the zero point, still or going further up | slow | — |
+  | above, **moving down** | slow | **fast** |
+  | below the zero point, still or going further down | — | slow |
+  | below, **moving up** | **fast** | slow |
+  | near the zero point (±0.5 m), still | slow | slow (together) |
+  | near the zero point, moving up / down | slow / — | — / slow |
+
+  Slow: one second on, one off. Fast: hardware blinking of the LCD
+  (~2 Hz, no extra power). "Moving" = the altitude changed by at least
+  2 m within 10 s (option), for 4 s in a row so a door slam does not count;
+  it is shown for 10 s more after it stopped. A new pressure value comes
+  every 2 s (temperature, then pressure, each step handled on the next
+  one-second wake-up).
 
 The zero point and the unit are kept in RAM until the watch is reset.
 
@@ -39,15 +52,22 @@ hiking) needs no QNH. Over hours, weather changes still shift the reading
 
 ## Accuracy and behaviour
 
-- Pressure measured once per second (BMP085 ultra-low-power mode, noise
-  ~0.5 m), low-pass filtered (time constant ~4 s): after a change in altitude
-  the reading settles within ~5–10 s.
+- A new pressure value every 2 s (BMP085 ultra-low-power mode, noise
+  ~0.5 m), low-pass filtered (time constant ~4 values): after a change in
+  altitude the reading settles within ~10–15 s.
 - Altitude from a lookup table, ISA standard atmosphere at 1013.25 hPa,
   500–1100 hPa (about −700 m to 5500 m), linear interpolation in Pa:
   interpolation error < 0.3 m. Differences depend only slightly on the real
   sea level pressure (±0.6 % between 980 and 1040 hPa, i.e. ±3 m per 500 m).
 - mmHg: 1 Pa = 0.00750062 mmHg, computed as `p * 3/4 + p / 16129` (error
   < 0.01 mmHg).
+
+## Options (`make config` → Altitude)
+
+| Option | Default |
+|---|---|
+| Fast arrow when moving back (`CONFIG_MOD_ALTITUDE_TREND`) | on |
+| Fast arrow: altitude change in 10 s (`CONFIG_MOD_ALTITUDE_TREND_CM`, cm) | 200 |
 
 ## Battery
 
@@ -61,7 +81,11 @@ not needed.
   (one row, int32 cm, 61 entries, 244 bytes).
 - Background indicator: `altitude_tick()` (every RTC second while switched
   on) blinks the arrows when `clock_is_active()` (new function in
-  `modules/clock.c`) and `!menu_is_active()`.
+  `modules/clock.c`) and `!menu_is_active()`. Movement: `trend_update()`
+  keeps the last 6 altitudes (10 s) and compares the newest with the
+  oldest. Every other place that sets the arrows clears their blink bit
+  (`| BLINK_OFF`), so the fast blinking never leaks into the menu or other
+  screens.
 - Size: the firmware went from 22 004 to 16 216 bytes (text + data) compared
   to the previous float based version (binomial series); the old
   LUT/SERIES/LIBM options, feet screen and QNH editing were removed.

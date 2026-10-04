@@ -19,9 +19,10 @@ Other screens keep their own meaning of the arrows:
 - **MENU**: both arrows on (steady), as before.
 - **ALTI**: a steady arrow is the sign of the relative altitude.
 - **Clock screen**: blinking arrows only come from the altimeter running in
-  the background (▲ above, ▼ below, both at the zero point; not in the
-  menu or edit mode), so blinking means "altimeter", steady means "UP/DOWN
-  scroll".
+  the background (side of the zero point, a fast arrow when moving back,
+  see [altimeter](altimeter.md); not in the menu or edit mode), so blinking
+  means "altimeter", steady means "UP/DOWN scroll". The arrows set by the
+  menu and the modules always clear the LCD blink bit.
 
 Lists keep wrapping around (the last entry is followed by the first), so
 both directions always work. Tried and dropped: one arrow at the end of a

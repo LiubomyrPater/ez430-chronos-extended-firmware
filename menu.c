@@ -130,8 +130,8 @@ static void menumode_select(void)
     display_clear(0, 2);
 
     /* turn off up/down symbols */
-    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF | BLINK_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF | BLINK_OFF);
 
 #ifdef CONFIG_UI_UKRAINIAN
     /* turn off the % and degree symbols used by the menu title */
@@ -195,8 +195,8 @@ static void menumode_start(void)
 #endif
 
     /* turn on up/down symbols */
-    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_ON);
+    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_ON | BLINK_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_ON | BLINK_OFF);
 
     /* show up blinking name of current selected item */
     display_chars(0, LCD_SEG_L2_4_0, NULL, BLINK_ON);
@@ -242,8 +242,8 @@ static void menu_go_home(void)
 
     display_clear(0, 1);
     display_clear(0, 2);
-    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_UP, SEG_OFF | BLINK_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, SEG_OFF | BLINK_OFF);
 
     if (menumode.item->activate_fn)
         menumode.item->activate_fn();
@@ -301,8 +301,8 @@ void menu_timeout_poll(void) {
 void menu_arrows(uint8_t on)
 {
 #ifdef CONFIG_UI_ARROWS
-    display_symbol(0, LCD_SYMB_ARROW_UP, on ? SEG_ON : SEG_OFF);
-    display_symbol(0, LCD_SYMB_ARROW_DOWN, on ? SEG_ON : SEG_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_UP, (on ? SEG_ON : SEG_OFF) | BLINK_OFF);
+    display_symbol(0, LCD_SYMB_ARROW_DOWN, (on ? SEG_ON : SEG_OFF) | BLINK_OFF);
 #endif
 }
 
