@@ -44,6 +44,7 @@ set(source_files
     drivers/lpm.c
     drivers/battery.c
     drivers/vti_as.c
+    drivers/bmp_as.c
     drivers/infomem.c
     drivers/buzzer.c
     drivers/display.c
@@ -74,6 +75,7 @@ set(source_files
     modules/otp.c
     modules/stopwatch.c
     modules/accelerometer.c
+    modules/acctest.c
     modules/buzztest.c
     modules/flyback.c
     modules/githash.c
