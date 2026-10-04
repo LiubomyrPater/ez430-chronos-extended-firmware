@@ -22,3 +22,6 @@
 **/
 
 void mod_init(void);
+
+/* modules/clock.c: the SET:DT menu entry, added after all modules */
+void mod_clock_set_init(void);

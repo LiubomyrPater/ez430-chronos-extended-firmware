@@ -159,6 +159,26 @@ void menumode_cancel(void)
     menumode_select();
 }
 
+/* menu entry name in line 2; a ':' in the name lights the colon at that
+   place (after the 1st or 3rd letter), e.g. "SET:DT" */
+static void menumode_show_name(void)
+{
+    char buf[6];
+    const char *n = menumode.item->name;
+    uint8_t i = 0;
+
+    for (; *n && i < 5; n++) {
+        if (*n == ':') {
+            display_symbol(0, i == 1 ? LCD_SEG_L2_COL1 : LCD_SEG_L2_COL0,
+                           SEG_ON);
+            continue;
+        }
+        buf[i++] = *n;
+    }
+    buf[i] = '\0';
+    display_chars(0, LCD_SEG_L2_4_0, buf, SEG_SET);
+}
+
 static void menumode_start(void)
 {
     menumode.start_item = menumode.item;
@@ -200,21 +220,21 @@ static void menumode_start(void)
 
     /* show up blinking name of current selected item */
     display_chars(0, LCD_SEG_L2_4_0, NULL, BLINK_ON);
-    display_chars(0, LCD_SEG_L2_4_0, menumode.item->name, SEG_SET);
+    menumode_show_name();
 }
 
 static void menumode_next(void) {
     menumode.idle_count = 0;
     menumode.item = menumode.item->next;
     display_clear(0, 2);
-    display_chars(0, LCD_SEG_L2_4_0, menumode.item->name, SEG_SET);
+    menumode_show_name();
 }
 
 static void menumode_prev(void) {
     menumode.idle_count = 0;
     menumode.item = menumode.item->prev;
     display_clear(0, 2);
-    display_chars(0, LCD_SEG_L2_4_0, menumode.item->name, SEG_SET);
+    menumode_show_name();
 }
 
 static void menumode_handler(void)
@@ -232,7 +252,7 @@ static void menumode_handler(void)
 
 #ifdef CONFIG_MENU_STAR_TO_CLOCK
 /* leave the current module and go straight back to the clock */
-static void menu_go_home(void)
+void menu_go_home(void)
 {
     if (menumode.item->deactivate_fn)
         menumode.item->deactivate_fn();

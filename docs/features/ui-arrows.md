@@ -8,7 +8,7 @@ While UP/DOWN change or scroll something on a screen, **▲ and ▼ are on**
 
 | Screen | Arrows on | UP/DOWN |
 |---|---|---|
-| Edit mode (long ✱: time, date, alarm, …) | the whole time, off when leaving it | change the blinking value (wraps around) |
+| Edit mode (SEt:dt, long ✱ in ALARM, …) | the whole time, off when leaving it | change the blinking value (wraps around) |
 | STOP, running | yes | record a lap |
 | STOP, stopped with laps | yes | scroll the laps (wraps around) |
 | STOP, stopped without laps | no | nothing |

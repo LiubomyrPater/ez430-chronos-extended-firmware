@@ -117,4 +117,10 @@ uint8_t menu_is_active(void);
 */
 void menu_arrows(uint8_t on);
 
+/*!
+    \brief Leave the current module and go back to the clock screen (as a
+    short STAR in a module does). Only with CONFIG_MENU_STAR_TO_CLOCK.
+*/
+void menu_go_home(void);
+
 #endif /* __MENU_H__ */

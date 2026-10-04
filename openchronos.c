@@ -256,6 +256,10 @@ int main(void)
 
     /* Init modules */
     mod_init();
+#ifdef CONFIG_MOD_CLOCK
+    /* setting the time and date, last menu entry */
+    mod_clock_set_init();
+#endif
 
     /* main loop */
     while (1) {

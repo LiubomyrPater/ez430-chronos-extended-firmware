@@ -32,7 +32,7 @@ examples: UK 1 / 2, Central Europe 2 / 3. In the EU the switch happens at
 
 ## Testing without waiting for the switch
 
-Set the clock (long ✱ on the clock screen) to:
+Set the clock (menu entry SEt:dt, see [time-setting.md](time-setting.md)) to:
 
 - 25.10.2026 03:59 → about a minute later it shows 03:00 (autumn)
 - 28.03.2027 02:59 → about a minute later it shows 04:00 (spring)

@@ -13,3 +13,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Firmware version](firmware-version.md) | GIT shows the commit of the firmware, updated on every build |
 | [STAR returns to the clock](star-to-clock.md) | ✱ in a module goes back to the clock, the menu opens at the last module |
 | [Arrows for UP/DOWN](ui-arrows.md) | ▲▼ on while UP/DOWN change or scroll something (edit modes, stopwatch, battery) |
+| [Setting the time and date](time-setting.md) | own menu entry SEt:dt at the end of the menu, no long ✱ on the clock, saving without changes keeps the seconds |

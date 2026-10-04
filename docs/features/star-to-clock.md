@@ -10,7 +10,7 @@ checked on the watch on 2026-10-03.
 | in a module (GIT, BATT, ALTI, …) | straight back to the **clock screen** |
 | on the clock screen | opens the menu, **starting at the module used last** |
 | in the menu | selects the module (as before) |
-| in an edit mode (long ✱) | leaves the edit mode (as before) |
+| in an edit mode (SEt:dt, long ✱ in ALARM) | saves and leaves the edit mode (as before) |
 
 - Example: GIT → ✱ → clock → ✱ → menu shows GIT, UP/DOWN scroll as usual.
 - If the menu is left open without choosing, it **always returns to the

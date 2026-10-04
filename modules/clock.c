@@ -46,6 +46,12 @@ static struct DATETIME *datetime = &rtca_time;
 
 static uint8_t display_seconds = 0;
 
+/* edit mode: something was changed (saving without changes keeps the
+   running seconds) */
+static uint8_t edit_changed;
+/* edit mode was opened from the SET:DT menu entry */
+static uint8_t edit_from_set;
+
 #ifdef CONFIG_BATTERY_MONITOR
 static void clock_battery_symbol(void);
 #endif
@@ -152,6 +158,7 @@ static void edit_yy_dsel(void)
 
 static void edit_yy_set(int8_t step)
 {
+    edit_changed = 1;
     /* this allows setting years between 2012 and 2047 */
     // 0x07DC = 2012 and 0x07FF = 2047
     // The helpers_loop will only handle the low byte
@@ -177,6 +184,7 @@ static void edit_mo_dsel(void)
 
 static void edit_mo_set(int8_t step)
 {
+    edit_changed = 1;
     helpers_loop(&datetime->mon, 1, 12, step);
 
     auto_adjust_dd();
@@ -198,6 +206,7 @@ static void edit_dd_dsel(void)
 
 static void edit_dd_set(int8_t step)
 {
+    edit_changed = 1;
     helpers_loop(&datetime->day, 1, rtca_get_max_days(datetime->mon,
                         datetime->year), step);
     rtca_update_dow(datetime);
@@ -216,6 +225,7 @@ static void edit_hh_dsel(void)
 }
 static void edit_hh_set(int8_t step)
 {
+    edit_changed = 1;
     helpers_loop(&datetime->hour, 0, 23, step);
     update_screen();
 }
@@ -235,6 +245,7 @@ static void edit_mm_dsel(void)
 
 static void edit_mm_set(int8_t step)
 {
+    edit_changed = 1;
     helpers_loop(&datetime->min, 0, 59, step);
     update_screen();
 }
@@ -279,6 +290,14 @@ static void edit_end() {/* turn off only SOME blinking segments */
     register_events();
 
     rtca_start();
+
+#ifdef CONFIG_MENU_STAR_TO_CLOCK
+    /* opened from the menu entry: back to the clock screen */
+    if (edit_from_set) {
+        edit_from_set = 0;
+        menu_go_home();
+    }
+#endif
 }
 
 static void edit_cancel()
@@ -293,6 +312,12 @@ static void edit_cancel()
 /* Save YMDHMS */
 static void edit_save()
 {
+    if (!edit_changed) {
+        /* nothing changed: keep the running time, also the seconds */
+        edit_cancel();
+        return;
+    }
+
     rtca_stop(); // Countered in rtca_set_time and rtca_set_date and edit_end
 
     /* Here we return from the edit mode, fill in the new values! */
@@ -331,9 +356,7 @@ static void edit_activate()
 
     rtca_start();
 
-#ifdef CONFIG_MOD_CLOCK_BLINKCOL
-    /* the blinking dots feature might hide the two dots, we display them here just in case */
-#endif
+    edit_changed = 0;
     display_seconds = 0;
     update_screen();
     display_symbol(0, LCD_SEG_L1_COL, SEG_ON);
@@ -416,10 +439,20 @@ static void num_pressed()
     lcd_screen_activate(index);
 }
 
-/* Star button long press callback. */
-static void star_long_pressed()
+/* SET:DT menu entry: shows the clock screens and starts the edit mode
+   right away (long STAR on the clock screen does nothing, so the time
+   cannot be changed by accident) */
+static void clock_set_activated(void)
 {
+    clock_activated();
+    edit_from_set = 1;
     edit_activate();
+}
+
+static void clock_set_deactivated(void)
+{
+    edit_from_set = 0;
+    clock_deactivated();
 }
 
 static void up_down_pressed()
@@ -436,9 +469,23 @@ void mod_clock_init()
                    &up_down_pressed,
                    &up_down_pressed,
                    &num_pressed,
-                   &star_long_pressed,
+                   NULL,    /* time and date are set in SET:DT */
                    NULL,
                    NULL,
                    &clock_activated,
                    &clock_deactivated);
+}
+
+/* called after all modules (openchronos.c): SET:DT is the last menu entry */
+void mod_clock_set_init(void)
+{
+    menu_add_entry("SET:DT",
+                   NULL,
+                   NULL,
+                   NULL,
+                   NULL,
+                   NULL,
+                   NULL,
+                   &clock_set_activated,
+                   &clock_set_deactivated);
 }
