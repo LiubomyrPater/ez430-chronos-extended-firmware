@@ -32,7 +32,8 @@ only switches the Backlight module on or off.
 
 ## Button fix
 
-The backlight LED shares pin P2.3 with the BL button. While the light is on,
+The backlight (an electroluminescent foil, its driver switched by a
+transistor) shares pin P2.3 with the BL button. While the light is on,
 the pin is driven high as an output, and the button driver used to read it
 as "BL held": the long press timer kept running, so STAR pressed while the
 light was on counted as a long press and opened the time edit instead of the

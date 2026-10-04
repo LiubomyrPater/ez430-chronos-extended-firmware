@@ -27,7 +27,7 @@ under load (the backlight flashes for about 0.25 s), then 4 times at rest
 - **Days** = percent × expected battery life (`make config` → Battery Display
   → "Expected battery life in days", default 365). The watch does not know
   its real consumption; adjust the value after a battery change.
-- Under load means with the backlight LED on (a few mA). An old cell with a
+- Under load means with the backlight on (a few mA). An old cell with a
   high internal resistance drops much more under load than at rest; a fresh
   one drops only a few hundredths of a volt.
 
