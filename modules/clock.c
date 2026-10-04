@@ -42,6 +42,11 @@
 
 #define SECONDS_SEGMENT (LCD_SEG_L2_1_0)
 
+/* virtual screens, # switches between the first three */
+#define SCREEN_YEAR     1   /* year + day of week */
+#define SCREEN_NEWYEAR  2   /* next year + days until it */
+#define SCREEN_SETUP    3   /* temporary for settings (12/24h) */
+
 static struct DATETIME *datetime = &rtca_time;
 
 static uint8_t display_seconds = 0;
@@ -86,6 +91,20 @@ static void clock_event(enum sys_message msg)
 
     if (msg & SYS_MSG_RTC_YEAR)
         _printf(1, LCD_SEG_L1_3_0, "%04u", datetime->year);
+
+    if (msg & SYS_MSG_RTC_DAY) {
+        /* days until the new year: 1 on 31 December, 365/366 on 1 January */
+        uint16_t days = 0;
+        uint8_t m;
+
+        /* rest of this month, then the following months */
+        for (m = datetime->mon; m <= 12; m++)
+            days += rtca_get_max_days(m, datetime->year);
+        days -= datetime->day - 1;
+        _printf(SCREEN_NEWYEAR, LCD_SEG_L1_3_0, "%04u", datetime->year + 1);
+        _printf(SCREEN_NEWYEAR, LCD_SEG_L2_3_1, "%3u", days);
+        display_char(SCREEN_NEWYEAR, LCD_SEG_L2_0, 'D', SEG_SET);
+    }
 
     if (msg & SYS_MSG_RTC_HOUR) {
         if (display_am_pm) {
@@ -253,19 +272,19 @@ static void edit_mm_set(int8_t step)
 /* 12h/24h */
 static void edit_12_24_display(void)
 {
-    display_chars(2, LCD_SEG_L1_3_0 , display_am_pm ? " 12H" : " 24H", SEG_SET);
+    display_chars(SCREEN_SETUP, LCD_SEG_L1_3_0 , display_am_pm ? " 12H" : " 24H", SEG_SET);
 }
 
 static void edit_12_24_sel(void)
 {
-    lcd_screen_activate(2);
+    lcd_screen_activate(SCREEN_SETUP);
     edit_12_24_display();
-    display_chars(2, LCD_SEG_L1_3_0, NULL, BLINK_ON);
+    display_chars(SCREEN_SETUP, LCD_SEG_L1_3_0, NULL, BLINK_ON);
 }
 
 static void edit_12_24_dsel(void)
 {
-    display_chars(2, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
+    display_chars(SCREEN_SETUP, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
 }
 
 static void edit_12_24_set(int8_t step)
@@ -279,7 +298,7 @@ static void edit_end() {/* turn off only SOME blinking segments */
     display_chars(0, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
     display_chars(0, LCD_SEG_L2_4_0, NULL, BLINK_OFF);
     display_chars(1, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
-    display_chars(2, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
+    display_chars(SCREEN_SETUP, LCD_SEG_L1_3_0, NULL, BLINK_OFF);
 
     /* return to main screen */
     lcd_screen_activate(0);
@@ -378,7 +397,7 @@ static void clock_battery_symbol(void)
     uint8_t level = battery_level();
     uint8_t scr;
 
-    for (scr = 0; scr < 2; scr++) {
+    for (scr = 0; scr < SCREEN_SETUP; scr++) {
         if (level == BATTERY_LEVEL_OK)
             display_symbol(scr, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
         else if (level == BATTERY_LEVEL_LOW)
@@ -395,7 +414,7 @@ static void clock_activated()
     register_events();
 
     /* create three screens, the first is always the active one */
-    lcd_screens_create(3); // 0:time + date, 1: year + day of week, 2:temp for settings (ex 12/24h setup)
+    lcd_screens_create(4); // 0:time + date, 1: year + day of week, 2: days until new year, 3:temp for settings (ex 12/24h setup)
 
     display_symbol(0, LCD_SEG_L1_COL, SEG_ON);
 
@@ -430,7 +449,7 @@ static void clock_deactivated()
 static void num_pressed()
 {
     uint8_t index = get_active_lcd_screen_nr();
-    if (++index >= 2) {
+    if (++index >= SCREEN_SETUP) {
         index = 0; // Skip setup screen
     }
 
