@@ -28,25 +28,12 @@
 /* drivers */
 #include "drivers/display.h"
 #include "drivers/utils.h"
-#include "drivers/ports.h"
 
 static void num_press()
 {
     /* reset microcontroller */
     REBOOT();
 }
-
-#ifdef CONFIG_MOD_RESET_EASY_RESET
-static void button_event(enum sys_message event)
-{
-    // If up and down is pressed (at the EXACT same time) then resets the watch!
-    // You might want to press them together a few times for this to work.
-    if (ports_button_pressed_peek(PORTS_BTN_UP | PORTS_BTN_DOWN, 0))
-    {
-        num_press();
-    }
-}
-#endif
 
 static void reset_activate()
 {
@@ -61,10 +48,6 @@ static void reset_deactivate()
 }
 
 void mod_reset_init(void) {
-#ifdef CONFIG_MOD_RESET_EASY_RESET
-    sys_messagebus_register(&button_event, SYS_MSG_BUTTON);
-#endif
-
     menu_add_entry("RESET",
                    NULL,
                    NULL,
