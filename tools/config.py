@@ -96,6 +96,14 @@ DATA["CONFIG_RTC_DST_HOUR_FALL"] = {
     "help": "Hour (daylight saving time) at which the clock goes back one hour. US 2, UK 2, Central Europe 3, Ukraine (EET) 4"
 }
 
+DATA["CONFIG_RTC_CORRECTION_PPM"] = {
+    "name": "Clock correction (ppm, + if the watch runs fast)",
+    "type": "text",
+    "default": 0,
+    'depends': [ 'CONFIG_RTC_IRQ' ],
+    "help": "Corrects the crystal in hardware. Measure: after flashing, compare with an exact clock after 1-2 weeks without reflashing; ppm = seconds gained / days * 11.6 (negative if the watch is slow). Range -250..+125, steps of 2 ppm (fast) or 4 ppm (slow); 0 = off.",
+}
+
 # TIMER0 DRIVER ##############################################################
 
 

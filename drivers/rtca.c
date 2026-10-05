@@ -96,6 +96,18 @@ void rtca_init(void)
         RTCYEARH = rtca_time.year >> 8;
     }
 
+#if defined(CONFIG_RTC_CORRECTION_PPM) && CONFIG_RTC_CORRECTION_PPM != 0
+    /* crystal correction in hardware: each step slows the clock down by
+       ~2 ppm (RTCCALS = 0) or speeds it up by ~4 ppm (RTCCALS = 1) */
+#if CONFIG_RTC_CORRECTION_PPM > 0
+    RTCCTL2 = ((CONFIG_RTC_CORRECTION_PPM + 1) / 2 > 63) ? 63 :
+              (CONFIG_RTC_CORRECTION_PPM + 1) / 2;
+#else
+    RTCCTL2 = RTCCALS | (((2 - CONFIG_RTC_CORRECTION_PPM) / 4 > 63) ? 63 :
+              (2 - CONFIG_RTC_CORRECTION_PPM) / 4);
+#endif
+#endif
+
     /* Enable the RTC */
     rtca_start();
 
