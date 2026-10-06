@@ -1,21 +1,10 @@
-# Accelerometer (BMA250) driver and test screen
+# Accelerometer (BMA250) driver
 
 The white PCB has a Bosch **BMA250** accelerometer; the driver of the fork
 (`drivers/vti_as.c`, module "Accelerometer") only supports the VTI CMA3000
 of the black PCB. New driver `drivers/bmp_as.c`, checked on the watch on
-2026-10-04: the sensor answers, gravity shows up on the expected axes.
-
-## Test screen AXYZ
-
-`make config` → "Accelerometer test (BMA250)" (module `ACCTEST`, off by
-default). In the menu before BL:
-
-- Line 1: the axis, line 2: the acceleration in mg (1000 mg = 1 g),
-  updated every second.
-- **UP/DOWN** switch X → Y → Z. The LCD font has no real X and Z: X looks
-  like H, Z like 2.
-- `ERR`: the sensor did not answer (wrong chip ID or SPI timeout).
-- Flat on a table, display up: X and Y near 0, Z near ±1000.
+2026-10-04 with a test screen (removed 2026-10-06): the sensor answers,
+gravity shows up on the expected axes.
 
 ## Driver
 
@@ -32,6 +21,6 @@ default). In the menu before BL:
   0.14 mA); otherwise it stays off as before (`as_disconnect()` at start).
 - Ranges ±2/4/8/16 g, filter bandwidth 7.81–250 Hz (data rate twice the
   bandwidth). No FIFO, every sample is read over SPI.
-- Size: driver ~480 bytes, test screen ~400 bytes of flash.
+- Size: driver ~480 bytes of flash.
 - Used by the spirit level, see [level.md](level.md); more ideas in
   [../ideas/accelerometer.md](../ideas/accelerometer.md).

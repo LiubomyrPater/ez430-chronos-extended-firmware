@@ -75,9 +75,7 @@ set(source_files
     modules/otp.c
     modules/stopwatch.c
     modules/accelerometer.c
-    modules/acctest.c
     modules/level.c
-    modules/buzztest.c
     modules/flyback.c
     modules/githash.c
     modules/backlight.c
