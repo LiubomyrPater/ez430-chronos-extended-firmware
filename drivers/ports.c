@@ -46,6 +46,11 @@ volatile enum ports_buttons ports_down_btns;
 /* contains confirmed button presses (long and short) */
 volatile enum ports_buttons ports_pressed_btns;
 
+/* buttons held longer than a long press, set on every 20 Hz tick (auto
+   repeat); the long press flag itself is set only once per press */
+volatile uint8_t ports_repeat_btns;
+static uint8_t long_sent;
+
 volatile static uint8_t timer_20Hz_started = 0;
 static uint16_t last_press;
 
@@ -69,10 +74,15 @@ static void callback_20Hz()
 
     uint16_t pressed_ticks = timer0_20hz_counter - last_press;
     /* check how long btn was pressed and save the event */
+    /* released buttons may report a long press again */
+    long_sent &= buttons;
+
     if (pressed_ticks > CONFIG_BUTTONS_LONG_PRESS_TIME) {
         /* suppress */
         silent_until_release &= ~buttons;
-        ports_pressed_btns |= buttons << 5;
+        ports_pressed_btns |= (buttons & ~long_sent) << 5;
+        long_sent |= buttons;
+        ports_repeat_btns |= buttons;
     } else {
         ports_pressed_btns |= released;
     }
@@ -146,6 +156,15 @@ void ports_buttons_clear(void)
 {
     ports_down_btns = 0;
     ports_pressed_btns = 0;
+    ports_repeat_btns = 0;
+}
+
+/*
+  button held longer than a long press: true on every 20 Hz tick
+*/
+uint8_t ports_button_repeat(uint8_t btn)
+{
+    return (ports_repeat_btns & btn) != 0;
 }
 
 /*

@@ -13,8 +13,9 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Firmware version](firmware-version.md) | GIT shows the commit of the firmware, updated on every build |
 | [STAR returns to the clock](star-to-clock.md) | ✱ in a module goes back to the clock, the menu opens at the last module |
 | [Arrows for UP/DOWN](ui-arrows.md) | ▲▼ on while UP/DOWN change or scroll something (edit modes, stopwatch, battery) |
-| [Setting the time and date](time-setting.md) | own menu entry SEt:dt at the end of the menu, no long ✱ on the clock, saving without changes keeps the seconds |
+| [Setting the time and date](time-setting.md) | own menu entry SEt:dt at the end of the menu, not long ✱ on the clock, saving without changes keeps the seconds |
 | [Accelerometer](accelerometer.md) | BMA250 driver for the white PCB |
 | [Spirit level](level.md) | LEVEL: tilt in mm/m on both axes, beep when level along 12–6, calibration by turning 180° |
 | [Days until the new year](new-year-countdown.md) | third clock screen (#): next year and days until it |
+| [Silent mode](silent-mode.md) | long ✱ on the clock: sound off, blinking bell, alarms blink the backlight |
 | [Alarms](alarm.md) | three alarms, the third on chosen week days; bell only on the clock screens; kept after a reset and radio flashing |

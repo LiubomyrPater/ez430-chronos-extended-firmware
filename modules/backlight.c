@@ -70,6 +70,15 @@ static void backlight_timer(enum sys_message msg)
 	}
 }
 
+/* switch the backlight off now, e.g. an alarm takes it over to blink */
+void backlight_off(void)
+{
+	sys_messagebus_unregister(&backlight_timer, SYS_MSG_RTC_SECOND);
+	backlight_sec = 0;
+	P2OUT &= ~PORTS_BTN_BL_PIN;
+	P2DIR &= ~PORTS_BTN_BL_PIN;
+}
+
 static void backlight_button(enum sys_message msg)
 {
 	backlight_idle_sec = 0;

@@ -15,10 +15,13 @@ every day, alarm 3 on chosen week days. Checked on the watch on
 - **Long ✱** edits the alarm shown: **#** next field, **UP/DOWN** change
   (hold for fast steps), **✱** saves. No button for 10 s: the edit is left
   and the old values are kept.
-- An alarm rings for up to 30 s; any button stops it. Alarms with the same
-  time ring once.
-- **Clock screens**: the bell is on while at least one alarm is on. It is
-  not shown in the menu, other modules or SEt:dt.
+- An alarm rings for up to 30 s with the backlight blinking along and the
+  bell blinking on any screen; any button stops it. Alarms with the same
+  time ring once. In [silent mode](silent-mode.md) only the backlight
+  blinks.
+- **Clock screens**: the bell is on while at least one alarm is on
+  (blinking in silent mode). It is not shown in the menu, other modules or
+  SEt:dt.
 
 ## Alarm 3: week days
 

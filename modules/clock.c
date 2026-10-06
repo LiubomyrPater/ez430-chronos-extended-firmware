@@ -31,6 +31,7 @@
 #include "drivers/rtca.h"
 #include "drivers/display.h"
 #include "drivers/battery.h"
+#include "drivers/buzzer.h"
 
 #ifdef CONFIG_MOD_CLOCK_MONTH_FIRST
     #define MONTH_SEGMENT   (LCD_SEG_L2_4_3)
@@ -410,27 +411,44 @@ static void clock_battery_symbol(void)
 
 #ifdef CONFIG_MOD_ALARM
 uint8_t alarm_is_set(void);
+#endif
 
-/* alarm bell only on the clock screens (not in SET:DT), on while any
-   alarm is on */
-static void clock_alarm_symbol(void)
+/* bell only on the clock screens (not in SET:DT): blinking while silent,
+   otherwise on while any alarm is on */
+static void clock_bell_symbol(void)
 {
-    enum display_segstate st = (alarm_is_set() && !edit_from_set) ?
-                               SEG_ON : SEG_OFF;
+    enum display_segstate st = SEG_OFF | BLINK_OFF;
     uint8_t scr;
+
+    if (!edit_from_set) {
+        if (buzzer_is_silent())
+            st = SEG_ON | BLINK_ON;
+#ifdef CONFIG_MOD_ALARM
+        else if (alarm_is_set())
+            st = SEG_ON | BLINK_OFF;
+#endif
+    }
 
     for (scr = 0; scr < SCREEN_SETUP; scr++)
         display_symbol(scr, LCD_ICON_ALARM, st);
 }
-#endif
 
 /* the alarm module: an alarm was switched on/off (or loaded at start) */
 void clock_alarm_changed(void)
 {
-#ifdef CONFIG_MOD_ALARM
     if (clock_active)
-        clock_alarm_symbol();
-#endif
+        clock_bell_symbol();
+}
+
+/* long STAR on the clock screen: sound off/on for all modules, a short
+   beep when it is on again */
+static note sound_on_beep[2] = {0x1931, 0x000F};
+
+static void lstar_pressed(void)
+{
+    buzzer_set_silent(!buzzer_is_silent());
+    buzzer_play(sound_on_beep);
+    clock_bell_symbol();
 }
 
 static void clock_activated()
@@ -449,9 +467,7 @@ static void clock_activated()
 #ifdef CONFIG_BATTERY_MONITOR
     clock_battery_symbol();
 #endif
-#ifdef CONFIG_MOD_ALARM
-    clock_alarm_symbol();
-#endif
+    clock_bell_symbol();
 }
 
 static void clock_deactivated()
@@ -465,7 +481,7 @@ static void clock_deactivated()
     /* clean up screen */
     display_symbol(0, LCD_SEG_L1_COL, SEG_OFF);
     display_symbol(0, LCD_SYMB_PM, SEG_OFF);
-    display_symbol(0, LCD_ICON_ALARM, SEG_OFF);
+    display_symbol(0, LCD_ICON_ALARM, SEG_OFF | BLINK_OFF);
 #ifdef CONFIG_BATTERY_MONITOR
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
 #endif
@@ -515,7 +531,7 @@ void mod_clock_init()
                    &up_down_pressed,
                    &up_down_pressed,
                    &num_pressed,
-                   NULL,    /* time and date are set in SET:DT */
+                   &lstar_pressed,  /* sound off/on (time: SET:DT) */
                    NULL,
                    NULL,
                    &clock_activated,

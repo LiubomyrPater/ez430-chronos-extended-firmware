@@ -45,6 +45,7 @@ static struct {
 static uint8_t al_on;           /* bit n: alarm n + 1 is on */
 static uint8_t al_days;         /* alarm 3: bit 0 Monday ... bit 6 Sunday */
 static uint8_t cur;             /* alarm shown in the menu */
+static uint8_t alarm_active;    /* the ALARM menu entry is shown */
 
 static uint8_t tmp_hh, tmp_mm, tmp_days;
 static uint8_t ring_sec;
@@ -145,7 +146,7 @@ static void print_hh(void)
 
 static void show_bell(uint8_t on)
 {
-    display_symbol(0, LCD_ICON_ALARM, on ? SEG_ON : SEG_OFF);
+    display_symbol(0, LCD_ICON_ALARM, (on ? SEG_ON : SEG_OFF) | BLINK_OFF);
 }
 
 /* week day d (0 Monday ... 6 Sunday) of alarm 3 in line 2: Monday to
@@ -192,6 +193,9 @@ static void refresh_screen(void)
 
 /* the bell on the clock screen is drawn by the clock module */
 void clock_alarm_changed(void);
+#ifdef CONFIG_MOD_BACKLIGHT
+void backlight_off(void);
+#endif
 
 uint8_t alarm_is_set(void)
 {
@@ -205,11 +209,16 @@ static void alarm_ring(enum sys_message msg)
     if ((msg & SYS_MSG_BUTTON) || ring_sec >= RING_SEC) {
         ports_buttons_clear();
         sys_messagebus_unregister_all(&alarm_ring);
+        /* bell back to normal: alarm state in ALARM, clock screens as
+           drawn by the clock, off elsewhere */
+        show_bell(alarm_active && (al_on & (1 << cur)));
+        clock_alarm_changed();
         return;
     }
 
     ring_sec++;
-    buzzer_play(alarm_notes);
+    /* beeps with the backlight on, in silent mode only the backlight */
+    buzzer_play_light(alarm_notes);
 }
 
 static void alarm_minute(enum sys_message msg)
@@ -226,6 +235,12 @@ static void alarm_minute(enum sys_message msg)
 
         /* several alarms at the same time ring once */
         ring_sec = 0;
+#ifdef CONFIG_MOD_BACKLIGHT
+        /* the alarm blinks the backlight itself, even if it was on */
+        backlight_off();
+#endif
+        /* blinking bell on any screen while it rings */
+        display_symbol(0, LCD_ICON_ALARM, SEG_ON | BLINK_ON);
         sys_messagebus_unregister_all(&alarm_ring);
         sys_messagebus_register(&alarm_ring,
                                 SYS_MSG_BUTTON | SYS_MSG_RTC_SECOND);
@@ -353,6 +368,7 @@ static struct menu_editmode_item edit_items_weekly[] = {
 static void alarm_activated(void)
 {
     cur = 0;
+    alarm_active = 1;
     display_symbol(0, LCD_SEG_L1_COL, SEG_ON);
     refresh_screen();
     menu_arrows(1);
@@ -360,6 +376,7 @@ static void alarm_activated(void)
 
 static void alarm_deactivated(void)
 {
+    alarm_active = 0;
     display_clear(0, 1);
     display_clear(0, 2);
     show_day(6, 0, 0);

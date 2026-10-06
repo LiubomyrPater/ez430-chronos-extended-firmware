@@ -24,6 +24,7 @@
 
 #include "buzzer.h"
 #include "timer.h"
+#include "ports.h"
 
 #define DURATION(note) (note >> 6)
 #define OCTAVE(note) ((note >> 4) & 0x0003)
@@ -50,8 +51,24 @@ uint16_t base_notes[13] = {
 
 volatile static note *notes = NULL;
 
+/* silent mode: notes keep their timing but make no sound */
+static uint8_t silent;
+/* the backlight is on while the current notes play */
+static uint8_t light;
+
 inline bool is_buzzer_playing() {
-    return notes != NULL;
+    /* SMCLK (LPM0) is only needed for the tone */
+    return notes != NULL && !silent;
+}
+
+void buzzer_set_silent(uint8_t on)
+{
+    silent = on;
+}
+
+uint8_t buzzer_is_silent(void)
+{
+    return silent;
 }
 
 inline void buzzer_init(void) {
@@ -75,6 +92,12 @@ inline static void buzzer_stop(void) {
 
     /* Clear PWM timer interrupt */
     TA1CCTL0 &= ~CCIE;
+
+    if (light) {
+        light = 0;
+        P2OUT &= ~PORTS_BTN_BL_PIN;
+        P2DIR &= ~PORTS_BTN_BL_PIN;
+    }
 }
 
 static void buzzer_play_callback() {
@@ -83,7 +106,7 @@ static void buzzer_play_callback() {
         if (PITCH(*notes) == 0) {
             /* Stop the timer! We are playing a rest */
             TA1CTL &= ~MC_3;
-        } else {
+        } else if (!silent) {
             /* Set PWM frequency */
             TA1CCR0 = base_notes[PITCH(*notes)] >> OCTAVE(*notes);
 
@@ -106,13 +129,31 @@ static void buzzer_play_callback() {
     }
 }
 
-void buzzer_play(note *async_notes) {
+static void play(note *async_notes, uint8_t with_light) {
     if (notes) return; // Ignore if we are currently playing.
 
     notes = async_notes;
 
+    /* backlight on for the notes, unless it is on already (BL button) */
+    if (with_light && !(P2DIR & PORTS_BTN_BL_PIN)) {
+        light = 1;
+        P2OUT |= PORTS_BTN_BL_PIN;
+        P2DIR |= PORTS_BTN_BL_PIN;
+    }
+
     /* Allow buzzer PWM output on P2.7 */
-    P2SEL |= BIT7;
+    if (!silent)
+        P2SEL |= BIT7;
 
     buzzer_play_callback();
+}
+
+void buzzer_play(note *async_notes) {
+    /* silent: nothing to play */
+    if (!silent)
+        play(async_notes, 0);
+}
+
+void buzzer_play_light(note *async_notes) {
+    play(async_notes, 1);
 }

@@ -65,5 +65,18 @@ void buzzer_init(void);
  * \param notes An array of notes to play.
  */
 void buzzer_play(note *notes);
+
+/*!
+ * \brief Play notes with the backlight on while they play (alarms); in
+ * silent mode only the backlight.
+ */
+void buzzer_play_light(note *notes);
+
+/*!
+ * \brief Silent mode: buzzer_play() plays nothing, buzzer_play_light()
+ * only the backlight. Not kept over a reset.
+ */
+void buzzer_set_silent(uint8_t on);
+uint8_t buzzer_is_silent(void);
 extern note welcome[4];
 #endif /*BUZZER_H_*/

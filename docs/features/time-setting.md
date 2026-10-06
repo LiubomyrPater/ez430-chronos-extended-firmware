@@ -16,7 +16,8 @@ its own menu entry. Added and checked on the watch on 2026-10-04.
 - After saving or the idle timeout the watch returns to the clock screen.
 - Saving without any change keeps the running time (before, every save
   reset the seconds to 00).
-- Long ✱ on the clock screen does nothing any more.
+- Long ✱ on the clock screen no longer edits the time; since 2026-10-06 it
+  switches the sound off/on ([silent-mode.md](silent-mode.md)).
 
 No option: the entry is always there with the clock module.
 

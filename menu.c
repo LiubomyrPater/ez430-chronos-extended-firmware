@@ -112,13 +112,12 @@ static void editmode_handler(void)
         menu_editmode.items[menu_editmode.pos].set(-1);
         menu_editmode.idle_count = 0;
 
-    } else if (ports_button_pressed(PORTS_BTN_UP << 5, 1)
-               || ports_button_pressed(PORTS_BTN_DOWN << 5, 1)) {
-        /* UP/DOWN held longer than a long press: the long press flag is
-           set on every 20 Hz tick, step on every second one (10 per s) */
+    } else if (ports_button_repeat(PORTS_BTN_UP | PORTS_BTN_DOWN)) {
+        /* UP/DOWN held longer than a long press: repeat flag on every
+           20 Hz tick, step on every second one (10 per s) */
         if (++menu_editmode.repeat & 1)
             menu_editmode.items[menu_editmode.pos].set(
-                ports_button_pressed(PORTS_BTN_UP << 5, 1) ? 1 : -1);
+                ports_button_repeat(PORTS_BTN_UP) ? 1 : -1);
         menu_editmode.idle_count = 0;
 
     } else if (menu_editmode.cancel_fn && menu_editmode.idle_count >= MENU_EDITMODE_IDLE_MAX_COUNT) {
