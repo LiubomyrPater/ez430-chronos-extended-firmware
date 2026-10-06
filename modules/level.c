@@ -38,6 +38,12 @@
 #include "drivers/buzzer.h"
 #include "drivers/bmp_as.h"
 
+#ifdef CONFIG_MOD_ACCELEROMETER
+/* the fork's ACC module drives the same SPI and power pins with the
+   CMA3000 driver of the black PCB */
+#error "LEVEL and the Accelerometer module cannot be enabled together"
+#endif
+
 #define SAMPLE_MS       125     /* 8 samples per second */
 #define FILTER_SHIFT    3       /* moving average over ~8 samples (1 s) */
 #define SETTLE          16      /* samples to wait after a button press */

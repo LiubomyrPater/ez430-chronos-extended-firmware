@@ -17,3 +17,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Accelerometer](accelerometer.md) | BMA250 driver for the white PCB |
 | [Spirit level](level.md) | LEVEL: tilt in mm/m on both axes, beep when level along 12–6, calibration by turning 180° |
 | [Days until the new year](new-year-countdown.md) | third clock screen (#): next year and days until it |
+| [Alarm](alarm.md) | # on/off, long ✱ sets the time, kept after a reset and radio flashing |

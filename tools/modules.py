@@ -28,7 +28,7 @@ def get_menu_order(mod):
     cfg.read(cfgname)
     try:
         return int(cfg.get(cfg.sections()[0], 'menu_order'))
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         return 999
 
 
@@ -52,7 +52,7 @@ def read_config():
             try:
                 name = cfg.get(section, 'name')
                 help = cfg.get(section, 'help')
-            except ConfigParser.NoOptionError:
+            except configparser.NoOptionError:
                 print("%s:%s: Error: name, help are mandatory!" % (cfgname, section))
                 continue
 

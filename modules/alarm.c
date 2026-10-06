@@ -31,18 +31,34 @@
 #include "drivers/buzzer.h"
 #include "drivers/ports.h"
 
-static union {
-    struct {
-        /* one shot alarm */
-        uint8_t alarm:1;
-        /* hourly chime */
-        uint8_t chime:1;
-    };
-    uint8_t state:2;
-} alarm_state;
+static uint8_t alarm_on;
 
 static uint8_t tmp_hh, tmp_mm;
-static note chime_notes[2] = {0x1931, 0x000F};
+
+/* alarm time and on/off state in info flash segment C, so they survive a
+   reset and radio flashing (segment D: spirit level calibration) */
+#define SAVE_ADDR   ((volatile uint16_t *)0x1880)
+#define SAVE_MAGIC  0x414C      /* "AL" */
+
+static void alarm_save(void)
+{
+    volatile uint16_t *p = SAVE_ADDR;
+    uint8_t hh, mm;
+
+    rtca_get_alarm(&hh, &mm);
+    __disable_interrupt();
+    FCTL3 = FWKEY;
+    FCTL4 = FWKEY;
+    FCTL1 = FWKEY | ERASE;
+    *p = 0;                         /* dummy write erases the segment */
+    FCTL1 = FWKEY | WRT;
+    p[1] = (hh << 8) | mm;
+    p[2] = alarm_on;
+    p[0] = SAVE_MAGIC;              /* last: valid only when complete */
+    FCTL1 = FWKEY;
+    FCTL3 = FWKEY | LOCK;
+    __enable_interrupt();
+}
 static note alarm_notes[4] = {0x3234, 0x1900, 0x3234, 0x000F};
 
 static void print_mm (void)
@@ -107,13 +123,6 @@ static void alarm_event(enum sys_message msg)
     buzzer_play(alarm_notes);
 }
 
-static void hour_event(enum sys_message msg)
-{
-    if (msg & SYS_MSG_RTC_HOUR) {
-        buzzer_play(chime_notes);
-    }
-}
-
 /*************************** edit mode callbacks **************************/
 
 /* Hour */
@@ -155,6 +164,13 @@ static void edit_save(void)
 {
     /* Here we return from the edit mode, fill in the new values! */
     rtca_set_alarm(tmp_hh, tmp_mm);
+    alarm_save();
+}
+
+/* edit mode timeout: keep the old alarm time */
+static void edit_cancel(void)
+{
+    refresh_screen();
 }
 
 /* edit mode item table */
@@ -180,35 +196,28 @@ static void alarm_deactivated()
 }
 
 
-/* NUM (#) button pressed callback */
-static void num_pressed()
+/* switch the alarm on/off as in alarm_on */
+static void alarm_apply(void)
 {
-    /* this cycles between all alarm/chime combinations and overflow */
-    alarm_state.state++;
-
     rtca_disable_alarm();
     /* Prevents double registration */
     sys_messagebus_unregister(&alarm_event, SYS_MSG_RTC_ALARM);
     /* Register RTC alarm event only if needed, saving CPU cycles.. */
-    if (alarm_state.alarm) {
+    if (alarm_on) {
         display_symbol(0, LCD_ICON_ALARM, SEG_ON);
         sys_messagebus_register(&alarm_event, SYS_MSG_RTC_ALARM);
         rtca_enable_alarm();
     } else {
         display_symbol(0, LCD_ICON_ALARM, SEG_OFF);
     }
+}
 
-    /* Prevents double registration */
-    sys_messagebus_unregister(&hour_event, SYS_MSG_RTC_HOUR);
-    /* Register RTC hour event only if needed, saving CPU cycles.. */
-    if (alarm_state.chime) {
-        display_symbol(0, LCD_ICON_BEEPER2, SEG_ON);
-        display_symbol(0, LCD_ICON_BEEPER3, SEG_ON);
-        sys_messagebus_register(&hour_event, SYS_MSG_RTC_HOUR);
-    } else {
-        display_symbol(0, LCD_ICON_BEEPER2, SEG_OFF);
-        display_symbol(0, LCD_ICON_BEEPER3, SEG_OFF);
-    }
+/* NUM (#) button pressed callback */
+static void num_pressed()
+{
+    alarm_on = !alarm_on;
+    alarm_apply();
+    alarm_save();
 }
 
 
@@ -218,12 +227,20 @@ static void star_long_pressed()
     /* Save the current time in edit_buffer */
     rtca_get_alarm(&tmp_hh, &tmp_mm);
 
-    menu_editmode_start(&edit_save, NULL, edit_items);
+    menu_editmode_start(&edit_save, &edit_cancel, edit_items);
 }
 
 
 void mod_alarm_init()
 {
+    /* restore the alarm saved before a reset or flashing */
+    if (SAVE_ADDR[0] == SAVE_MAGIC) {
+        rtca_set_alarm(SAVE_ADDR[1] >> 8, SAVE_ADDR[1] & 0xff);
+        /* on/off in bit 0 */
+        alarm_on = SAVE_ADDR[2] & 1;
+        alarm_apply();
+    }
+
     menu_add_entry ("ALARM",
                     NULL,
                     NULL,

@@ -51,6 +51,21 @@ uint8_t rtc_dst_isDateInDST(uint8_t month, uint8_t day, uint8_t hour);
 struct rtc_dst_date_struct rtc_dst_dates[2];
 uint8_t rtc_dst_state;
 
+/* copy of the state that survives a reset (not cleared at start): the hour
+   before the autumn switch occurs twice, its time alone does not tell
+   whether the switch already happened */
+#define DST_SAVED_MAGIC 0x4453
+static struct {
+    uint16_t magic;
+    uint8_t state;
+} dst_saved __attribute__((section(".noinit")));
+
+static void dst_save(void)
+{
+    dst_saved.state = rtc_dst_state;
+    dst_saved.magic = DST_SAVED_MAGIC;
+}
+
 uint8_t rtc_dst_day_of_week(uint16_t year, uint8_t month, uint8_t day);
 
 
@@ -74,6 +89,7 @@ void rtc_dst_hourly_update(void)
             rtca_time.mon == rtc_dst_dates[0].month && rtca_time.day == rtc_dst_dates[0].day) {
             /* spring forward */
             rtc_dst_state = RTC_DST_STATE_DST;
+            dst_save();
             rtca_time.hour++;
             rtca_set_time();
         }
@@ -83,6 +99,7 @@ void rtc_dst_hourly_update(void)
             rtca_time.mon == rtc_dst_dates[1].month && rtca_time.day == rtc_dst_dates[1].day) {
             /* fall back */
             rtc_dst_state = RTC_DST_STATE_ST;
+            dst_save();
             rtca_time.hour--;
             rtca_set_time();
         }
@@ -143,9 +160,15 @@ void rtc_dst_calculate_dates(uint16_t year, uint8_t month, uint8_t day, uint8_t 
     rtc_dst_dates[1].day = N_SUN_OF_MON(1, 4, year);
 #endif
 
-    // This test may be wrong if you set your watch
-    // on the time-change day.
     rtc_dst_state = (rtc_dst_isDateInDST(month, day, hour)) ? RTC_DST_STATE_DST : RTC_DST_STATE_ST;
+
+    /* in the repeated hour after the autumn switch the date and time are
+       ambiguous: keep the state from before a reset if there is one */
+    if (month == rtc_dst_dates[1].month && day == rtc_dst_dates[1].day &&
+        hour == CONFIG_RTC_DST_HOUR_FALL - 1 &&
+        dst_saved.magic == DST_SAVED_MAGIC)
+        rtc_dst_state = dst_saved.state;
+    dst_save();
 }
 
 /* Figure out if the specified hour on the specified day is within the DST range */

@@ -107,7 +107,7 @@ bool is_ports_button_pressed() {
     return ports_down_btns != 0;
 }
 
-static uint8_t _ports_button_pressed(uint8_t btn, uint8_t with_longpress, uint8_t peek)
+static uint8_t _ports_button_pressed(uint16_t btn, uint8_t with_longpress, uint8_t peek)
 {
     if (with_longpress) {
         return BIT_IS_SET(ports_pressed_btns, btn);
@@ -126,7 +126,7 @@ static uint8_t _ports_button_pressed(uint8_t btn, uint8_t with_longpress, uint8_
 /*
   official function to ask for buttons
 */
-uint8_t ports_button_pressed(uint8_t btn, uint8_t with_longpress)
+uint8_t ports_button_pressed(uint16_t btn, uint8_t with_longpress)
 {
     return _ports_button_pressed(btn, with_longpress, 0);
 }
@@ -134,7 +134,7 @@ uint8_t ports_button_pressed(uint8_t btn, uint8_t with_longpress)
 /*
   official function to peek buttons
 */
-uint8_t ports_button_pressed_peek(uint8_t btn, uint8_t with_longpress)
+uint8_t ports_button_pressed_peek(uint16_t btn, uint8_t with_longpress)
 {
     return _ports_button_pressed(btn, with_longpress, 1);
 }
@@ -154,7 +154,7 @@ void ports_buttons_clear(void)
 */
 void ports_buttons_poll(void)
 {
-    if (timer0_last_event | TIMER0_EVENT_20HZ && timer_20Hz_started)
+    if ((timer0_last_event & TIMER0_EVENT_20HZ) && timer_20Hz_started)
         callback_20Hz();
 }
 

@@ -10,7 +10,9 @@ its own menu entry. Added and checked on the watch on 2026-10-04.
 - ✱ on the clock → UP/DOWN to **SEt:dt** (the last menu entry) → ✱: the
   edit mode starts right away.
 - **#** next field (hours → minutes → year → month → day → 12/24h),
-  **UP/DOWN** change it, **✱** saves.
+  **UP/DOWN** change it, **✱** saves. Holding UP/DOWN longer than 1 s
+  steps on by itself, 10 steps per second (in every edit mode, e.g. the
+  alarm time too; added 2026-10-06).
 - After saving or the idle timeout the watch returns to the clock screen.
 - Saving without any change keeps the running time (before, every save
   reset the seconds to 00).

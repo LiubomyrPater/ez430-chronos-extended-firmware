@@ -458,8 +458,8 @@ class CBM:
         payload[0x01] = dt.hour+0x80 #assume 24h
         payload[0x02] = dt.minute
         payload[0x03] = dt.second
-        payload[0x04] = 0x07
-        payload[0x05] = dt.year-0x700
+        payload[0x04] = dt.year >> 8
+        payload[0x05] = dt.year & 0xff
         payload[0x06] = dt.month
         payload[0x07] = dt.day
         payload[0x08] = 0x06

@@ -644,7 +644,7 @@ void display_char(uint8_t scr_nr, enum display_segment segment,
      uint8_t bits = 0;       // Bits to write (default ' ' blank)
  
      // Get bits from font set
-     if (chr >= LCD_FONT_START_CHAR && chr <= LCD_FONT_END_CHAR) {
+     if (chr >= LCD_FONT_START_CHAR && chr < LCD_FONT_END_CHAR) {
          // Use font set
          bits = lcd_font[chr - LCD_FONT_START_CHAR];
      } else if (chr == 0x2D) {

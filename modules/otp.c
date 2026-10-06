@@ -159,7 +159,9 @@ static void clock_event(enum sys_message msg)
     // Calculate timestamp
     uint32_t time = simple_mktime(rtca_time.year, rtca_time.mon - 1, rtca_time.day,
                                   rtca_time.hour, rtca_time.min    , rtca_time.sec);
-    time = (time - CONFIG_MOD_OTP_OFFSET * 3600) / 30;
+    /* the offset is a double in config.h: fold it to whole seconds at
+       compile time, otherwise the soft-float library is linked in */
+    time = (time - (int32_t)(CONFIG_MOD_OTP_OFFSET * 3600)) / 30;
 
     // Check if new code must be calculated
     if(time != last_time) {

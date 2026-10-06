@@ -60,6 +60,7 @@ static struct {
     void (* cancel_fn)(void);   /* call this fn when editmode is canceled */
     struct menu_editmode_item *items;  /* vector of editmode items */
     uint8_t idle_count;         /* number of idle polls counts */
+    uint8_t repeat;             /* 20 Hz ticks while UP/DOWN is held */
 } menu_editmode;
 
 /***************************************************************************
@@ -99,6 +100,15 @@ static void editmode_handler(void)
 
     } else if (ports_button_pressed(PORTS_BTN_DOWN, 0)) {
         menu_editmode.items[menu_editmode.pos].set(-1);
+        menu_editmode.idle_count = 0;
+
+    } else if (ports_button_pressed(PORTS_BTN_UP << 5, 1)
+               || ports_button_pressed(PORTS_BTN_DOWN << 5, 1)) {
+        /* UP/DOWN held longer than a long press: the long press flag is
+           set on every 20 Hz tick, step on every second one (10 per s) */
+        if (++menu_editmode.repeat & 1)
+            menu_editmode.items[menu_editmode.pos].set(
+                ports_button_pressed(PORTS_BTN_UP << 5, 1) ? 1 : -1);
         menu_editmode.idle_count = 0;
 
     } else if (menu_editmode.cancel_fn && menu_editmode.idle_count >= MENU_EDITMODE_IDLE_MAX_COUNT) {
