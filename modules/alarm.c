@@ -31,37 +31,82 @@
 #include "drivers/buzzer.h"
 #include "drivers/ports.h"
 
-static uint8_t alarm_on;
+/* Three alarms: 1 and 2 ring every day, 3 on the chosen week days. They
+   are checked in software every minute (the RTC hardware alarm holds only
+   one time); the CPU wakes every second anyway. */
 
-static uint8_t tmp_hh, tmp_mm;
+#define ALARMS      3
+#define WEEKLY      2           /* alarm 3 rings only on al_days */
+#define RING_SEC    30
 
-/* alarm time and on/off state in info flash segment C, so they survive a
-   reset and radio flashing (segment D: spirit level calibration) */
+static struct {
+    uint8_t hh, mm;
+} al[ALARMS];
+static uint8_t al_on;           /* bit n: alarm n + 1 is on */
+static uint8_t al_days;         /* alarm 3: bit 0 Monday ... bit 6 Sunday */
+static uint8_t cur;             /* alarm shown in the menu */
+
+static uint8_t tmp_hh, tmp_mm, tmp_days;
+static uint8_t ring_sec;
+
+static note alarm_notes[4] = {0x3234, 0x1900, 0x3234, 0x000F};
+
+/* alarms in info flash segment C, so they survive a reset and radio
+   flashing (segment D: spirit level calibration). Layout "A3": p[1..3]
+   hh << 8 | mm, p[4] on bits | days << 8. Layout "AL" of the single alarm
+   before: p[1] hh << 8 | mm, p[2] on in bit 0, taken over as alarm 1. */
 #define SAVE_ADDR   ((volatile uint16_t *)0x1880)
-#define SAVE_MAGIC  0x414C      /* "AL" */
+#define SAVE_MAGIC  0x4133      /* "A3" */
+#define OLD_MAGIC   0x414C      /* "AL" */
 
 static void alarm_save(void)
 {
     volatile uint16_t *p = SAVE_ADDR;
-    uint8_t hh, mm;
+    uint8_t i;
 
-    rtca_get_alarm(&hh, &mm);
     __disable_interrupt();
     FCTL3 = FWKEY;
     FCTL4 = FWKEY;
     FCTL1 = FWKEY | ERASE;
     *p = 0;                         /* dummy write erases the segment */
     FCTL1 = FWKEY | WRT;
-    p[1] = (hh << 8) | mm;
-    p[2] = alarm_on;
+    for (i = 0; i < ALARMS; i++)
+        p[1 + i] = (al[i].hh << 8) | al[i].mm;
+    p[4] = al_on | (al_days << 8);
     p[0] = SAVE_MAGIC;              /* last: valid only when complete */
     FCTL1 = FWKEY;
     FCTL3 = FWKEY | LOCK;
     __enable_interrupt();
 }
-static note alarm_notes[4] = {0x3234, 0x1900, 0x3234, 0x000F};
 
-static void print_mm (void)
+static void alarm_load(void)
+{
+    volatile uint16_t *p = SAVE_ADDR;
+    uint8_t i;
+
+    for (i = 0; i < ALARMS; i++) {
+        al[i].hh = 7;
+        al[i].mm = 0;
+    }
+    al_days = 0x1F;                 /* Monday to Friday */
+
+    if (p[0] == SAVE_MAGIC) {
+        for (i = 0; i < ALARMS; i++) {
+            al[i].hh = p[1 + i] >> 8;
+            al[i].mm = p[1 + i] & 0xff;
+        }
+        al_on = p[4] & 0x07;
+        al_days = (p[4] >> 8) & 0x7F;
+    } else if (p[0] == OLD_MAGIC) {
+        al[0].hh = p[1] >> 8;
+        al[0].mm = p[1] & 0xff;
+        al_on = p[2] & 1;
+    }
+}
+
+/***************************** display ************************************/
+
+static void print_mm(void)
 {
     _printf(0, LCD_SEG_L1_1_0, "%02u", tmp_mm);
 }
@@ -98,29 +143,102 @@ static void print_hh(void)
     }
 }
 
-static void refresh_screen()
+static void show_bell(uint8_t on)
 {
-    rtca_get_alarm(&tmp_hh, &tmp_mm);
-    print_hh();
-    print_mm();
+    display_symbol(0, LCD_ICON_ALARM, on ? SEG_ON : SEG_OFF);
 }
 
-static uint8_t alarm_sec_elapsed = 0;
-static void alarm_event(enum sys_message msg)
+/* week day d (0 Monday ... 6 Sunday) of alarm 3 in line 2: Monday to
+   Saturday as the digits 1-6 (1 on the half digit), Sunday as kcal, km
+   and mi. The day under the edit cursor blinks, shown even when off. */
+static void show_day(uint8_t d, uint8_t on, uint8_t cursor)
 {
-    if (msg & SYS_MSG_BUTTON || alarm_sec_elapsed >= 30) {
-        alarm_sec_elapsed = 0;
+    enum display_segstate blink = cursor ? BLINK_ON : BLINK_OFF;
+    enum display_segstate seg = (on || cursor) ? SEG_ON : SEG_OFF;
+    char c = '1' + d;
+
+    if (d < 6) {
+        display_char(0, LCD_SEG_L2_5 + d, c, blink);
+        display_char(0, LCD_SEG_L2_5 + d, (on || cursor) ? c : ' ', SEG_SET);
+    } else {
+        display_symbol(0, LCD_UNIT_L2_KCAL, seg | blink);
+        display_symbol(0, LCD_UNIT_L2_KM, seg | blink);
+        display_symbol(0, LCD_UNIT_L2_MI, seg | blink);
+    }
+}
+
+static void refresh_screen(void)
+{
+    char name[] = "AL 1";
+    uint8_t d;
+
+    tmp_hh = al[cur].hh;
+    tmp_mm = al[cur].mm;
+    tmp_days = al_days;
+    print_hh();
+    print_mm();
+
+    display_clear(0, 2);
+    if (cur == WEEKLY) {
+        for (d = 0; d < 7; d++)
+            show_day(d, al_days & (1 << d), 0);
+    } else {
+        show_day(6, 0, 0);
+        name[3] += cur;
+        display_chars(0, LCD_SEG_L2_3_0, name, SEG_SET);
+    }
+    show_bell(al_on & (1 << cur));
+}
+
+/* the bell on the clock screen is drawn by the clock module */
+void clock_alarm_changed(void);
+
+uint8_t alarm_is_set(void)
+{
+    return al_on;
+}
+
+/***************************** ringing ************************************/
+
+static void alarm_ring(enum sys_message msg)
+{
+    if ((msg & SYS_MSG_BUTTON) || ring_sec >= RING_SEC) {
         ports_buttons_clear();
-        sys_messagebus_unregister(&alarm_event, SYS_MSG_BUTTON | SYS_MSG_RTC_SECOND);
+        sys_messagebus_unregister_all(&alarm_ring);
         return;
     }
 
-    if (msg & SYS_MSG_RTC_ALARM) {
-        sys_messagebus_register(&alarm_event, SYS_MSG_BUTTON | SYS_MSG_RTC_SECOND);
-    }
-
-    alarm_sec_elapsed++;
+    ring_sec++;
     buzzer_play(alarm_notes);
+}
+
+static void alarm_minute(enum sys_message msg)
+{
+    uint8_t day = (rtca_time.dow + 6) % 7;     /* dow 0 is Sunday */
+    uint8_t i;
+
+    for (i = 0; i < ALARMS; i++) {
+        if (!(al_on & (1 << i))
+            || al[i].hh != rtca_time.hour || al[i].mm != rtca_time.min)
+            continue;
+        if (i == WEEKLY && !(al_days & (1 << day)))
+            continue;
+
+        /* several alarms at the same time ring once */
+        ring_sec = 0;
+        sys_messagebus_unregister_all(&alarm_ring);
+        sys_messagebus_register(&alarm_ring,
+                                SYS_MSG_BUTTON | SYS_MSG_RTC_SECOND);
+        return;
+    }
+}
+
+/* check every minute only while an alarm is on */
+static void alarm_apply(void)
+{
+    sys_messagebus_unregister_all(&alarm_minute);
+    if (al_on)
+        sys_messagebus_register(&alarm_minute, SYS_MSG_RTC_MINUTE);
 }
 
 /*************************** edit mode callbacks **************************/
@@ -159,95 +277,140 @@ static void edit_mm_set(int8_t step)
     print_mm();
 }
 
+/* Week days of alarm 3: items 2-8 of edit_items_weekly */
+static uint8_t edit_day(void)
+{
+    return menu_editmode_pos() - 2;
+}
+
+static void edit_day_sel(void)
+{
+    uint8_t d = edit_day();
+
+    show_day(d, tmp_days & (1 << d), 1);
+}
+
+static void edit_day_dsel(void)
+{
+    uint8_t d = edit_day();
+
+    show_day(d, tmp_days & (1 << d), 0);
+}
+
+/* UP: day on, DOWN: off, then straight on to the next day */
+static void edit_day_set(int8_t step)
+{
+    uint8_t bit = 1 << edit_day();
+
+    if (step > 0)
+        tmp_days |= bit;
+    else
+        tmp_days &= ~bit;
+    menu_editmode_next();
+}
+
 /* Save */
 static void edit_save(void)
 {
-    /* Here we return from the edit mode, fill in the new values! */
-    rtca_set_alarm(tmp_hh, tmp_mm);
+    al[cur].hh = tmp_hh;
+    al[cur].mm = tmp_mm;
+    if (cur == WEEKLY)
+        al_days = tmp_days;
     alarm_save();
+    refresh_screen();
+    menu_arrows(1);
 }
 
-/* edit mode timeout: keep the old alarm time */
+/* edit mode timeout: keep the old values */
 static void edit_cancel(void)
 {
     refresh_screen();
+    menu_arrows(1);
 }
 
-/* edit mode item table */
+/* edit mode item tables */
 static struct menu_editmode_item edit_items[] = {
     {&edit_hh_sel, &edit_hh_dsel, &edit_hh_set},
     {&edit_mm_sel, &edit_mm_dsel, &edit_mm_set},
     { NULL },
 };
 
+static struct menu_editmode_item edit_items_weekly[] = {
+    {&edit_hh_sel, &edit_hh_dsel, &edit_hh_set},
+    {&edit_mm_sel, &edit_mm_dsel, &edit_mm_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    {&edit_day_sel, &edit_day_dsel, &edit_day_set},
+    { NULL },
+};
+
 /******************** menu callbacks **************************************/
-static void alarm_activated()
+
+static void alarm_activated(void)
 {
-    /* Force redraw of the screen */
+    cur = 0;
     display_symbol(0, LCD_SEG_L1_COL, SEG_ON);
+    refresh_screen();
+    menu_arrows(1);
+}
+
+static void alarm_deactivated(void)
+{
+    display_clear(0, 1);
+    display_clear(0, 2);
+    show_day(6, 0, 0);
+    menu_arrows(0);
+    show_bell(0);
+}
+
+/* DOWN: alarm 1 -> 2 -> 3 -> 1 (next, like down a list), UP back */
+static void down_pressed(void)
+{
+    cur = cur < ALARMS - 1 ? cur + 1 : 0;
     refresh_screen();
 }
 
-
-static void alarm_deactivated()
+static void up_pressed(void)
 {
-    /* clean up screen */
-    display_clear(0, 1);
+    cur = cur ? cur - 1 : ALARMS - 1;
+    refresh_screen();
 }
 
-
-/* switch the alarm on/off as in alarm_on */
-static void alarm_apply(void)
+/* NUM: the alarm shown on/off */
+static void num_pressed(void)
 {
-    rtca_disable_alarm();
-    /* Prevents double registration */
-    sys_messagebus_unregister(&alarm_event, SYS_MSG_RTC_ALARM);
-    /* Register RTC alarm event only if needed, saving CPU cycles.. */
-    if (alarm_on) {
-        display_symbol(0, LCD_ICON_ALARM, SEG_ON);
-        sys_messagebus_register(&alarm_event, SYS_MSG_RTC_ALARM);
-        rtca_enable_alarm();
-    } else {
-        display_symbol(0, LCD_ICON_ALARM, SEG_OFF);
-    }
-}
-
-/* NUM (#) button pressed callback */
-static void num_pressed()
-{
-    alarm_on = !alarm_on;
+    al_on ^= 1 << cur;
     alarm_apply();
     alarm_save();
+    show_bell(al_on & (1 << cur));
 }
 
-
-/* Star button long press callback. */
-static void star_long_pressed()
+/* long STAR: edit the alarm shown */
+static void star_long_pressed(void)
 {
-    /* Save the current time in edit_buffer */
-    rtca_get_alarm(&tmp_hh, &tmp_mm);
-
-    menu_editmode_start(&edit_save, &edit_cancel, edit_items);
+    refresh_screen();
+    menu_editmode_start(&edit_save, &edit_cancel,
+                        cur == WEEKLY ? edit_items_weekly : edit_items);
 }
 
-
-void mod_alarm_init()
+void mod_alarm_init(void)
 {
-    /* restore the alarm saved before a reset or flashing */
-    if (SAVE_ADDR[0] == SAVE_MAGIC) {
-        rtca_set_alarm(SAVE_ADDR[1] >> 8, SAVE_ADDR[1] & 0xff);
-        /* on/off in bit 0 */
-        alarm_on = SAVE_ADDR[2] & 1;
-        alarm_apply();
-    }
+    /* restore the alarms saved before a reset or flashing */
+    alarm_load();
+    alarm_apply();
+    clock_alarm_changed();
 
-    menu_add_entry ("ALARM",
-                    NULL,
-                    NULL,
-                    &num_pressed,
-                    &star_long_pressed,
-                    NULL,
-                    NULL,
-                    &alarm_activated,
-                    &alarm_deactivated);
+    menu_add_entry("ALARM",
+                   &up_pressed,
+                   &down_pressed,
+                   &num_pressed,
+                   &star_long_pressed,
+                   NULL,
+                   NULL,
+                   &alarm_activated,
+                   &alarm_deactivated);
 }

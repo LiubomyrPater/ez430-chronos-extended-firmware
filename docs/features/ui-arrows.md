@@ -10,9 +10,10 @@ While UP/DOWN change or scroll something on a screen, **▲ and ▼ are on**
 |---|---|---|
 | Edit mode (SEt:dt, long ✱ in ALARM, …) | the whole time, off when leaving it | change the blinking value (wraps around) |
 | STOP, running | yes | record a lap |
-| STOP, stopped with laps | yes | scroll the laps (wraps around) |
+| STOP, stopped with laps | yes | scroll the laps, DOWN next (wraps around) |
 | STOP, stopped without laps | no | nothing |
 | BATT | yes | percent ↔ days |
+| ALARM | yes | DOWN next alarm, UP back |
 
 Other screens keep their own meaning of the arrows:
 
@@ -23,6 +24,10 @@ Other screens keep their own meaning of the arrows:
   see [altimeter](altimeter.md); not in the menu or edit mode), so blinking
   means "altimeter", steady means "UP/DOWN scroll". The arrows set by the
   menu and the modules always clear the LCD blink bit.
+
+In the menu and in lists **DOWN goes to the next entry**, UP back, like
+down a list (since 2026-10-06; before, UP was next). In the edit mode UP
+still increases the value.
 
 Lists keep wrapping around (the last entry is followed by the first), so
 both directions always work. Tried and dropped: one arrow at the end of a

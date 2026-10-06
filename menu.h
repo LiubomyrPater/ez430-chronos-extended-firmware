@@ -77,6 +77,17 @@ void menu_editmode_start(
     struct menu_editmode_item *items
 );
 
+/*!
+    \brief Edit mode: go to the next item, as with the NUM button (e.g. from
+    an item's set function, to move on right after a change).
+*/
+void menu_editmode_next(void);
+
+/*!
+    \brief Edit mode: index of the selected item in the items vector.
+*/
+uint8_t menu_editmode_pos(void);
+
 /* Menu definitions and declarations */
 struct menu {
     /* menu item name */

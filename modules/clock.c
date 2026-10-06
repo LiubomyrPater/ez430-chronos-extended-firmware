@@ -408,6 +408,31 @@ static void clock_battery_symbol(void)
 }
 #endif
 
+#ifdef CONFIG_MOD_ALARM
+uint8_t alarm_is_set(void);
+
+/* alarm bell only on the clock screens (not in SET:DT), on while any
+   alarm is on */
+static void clock_alarm_symbol(void)
+{
+    enum display_segstate st = (alarm_is_set() && !edit_from_set) ?
+                               SEG_ON : SEG_OFF;
+    uint8_t scr;
+
+    for (scr = 0; scr < SCREEN_SETUP; scr++)
+        display_symbol(scr, LCD_ICON_ALARM, st);
+}
+#endif
+
+/* the alarm module: an alarm was switched on/off (or loaded at start) */
+void clock_alarm_changed(void)
+{
+#ifdef CONFIG_MOD_ALARM
+    if (clock_active)
+        clock_alarm_symbol();
+#endif
+}
+
 static void clock_activated()
 {
     clock_active = 1;
@@ -424,6 +449,9 @@ static void clock_activated()
 #ifdef CONFIG_BATTERY_MONITOR
     clock_battery_symbol();
 #endif
+#ifdef CONFIG_MOD_ALARM
+    clock_alarm_symbol();
+#endif
 }
 
 static void clock_deactivated()
@@ -437,6 +465,7 @@ static void clock_deactivated()
     /* clean up screen */
     display_symbol(0, LCD_SEG_L1_COL, SEG_OFF);
     display_symbol(0, LCD_SYMB_PM, SEG_OFF);
+    display_symbol(0, LCD_ICON_ALARM, SEG_OFF);
 #ifdef CONFIG_BATTERY_MONITOR
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
 #endif
@@ -461,8 +490,8 @@ static void num_pressed()
    cannot be changed by accident) */
 static void clock_set_activated(void)
 {
-    clock_activated();
     edit_from_set = 1;
+    clock_activated();
     edit_activate();
 }
 

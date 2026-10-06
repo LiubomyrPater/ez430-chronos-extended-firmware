@@ -71,6 +71,24 @@ static struct {
 /******************** Edit mode ********************/
 /***************************************************/
 
+void menu_editmode_next(void)
+{
+    /* deselect current item */
+    menu_editmode.items[menu_editmode.pos].deselect();
+
+    /* select next item */
+    menu_editmode.pos++;
+    if (! menu_editmode.items[menu_editmode.pos].set)
+        menu_editmode.pos = 0;
+    menu_editmode.items[menu_editmode.pos].select();
+    menu_editmode.idle_count = 0;
+}
+
+uint8_t menu_editmode_pos(void)
+{
+    return menu_editmode.pos;
+}
+
 static void editmode_handler(void)
 {
     /* STAR button exits edit mode */
@@ -84,15 +102,7 @@ static void editmode_handler(void)
         menu_editmode.idle_count = 0;
 
     } else if (ports_button_pressed(PORTS_BTN_NUM, 0)) {
-        /* deselect current item */
-        menu_editmode.items[menu_editmode.pos].deselect();
-
-        /* select next item */
-        menu_editmode.pos++;
-        if (! menu_editmode.items[menu_editmode.pos].set)
-            menu_editmode.pos = 0;
-        menu_editmode.items[menu_editmode.pos].select();
-        menu_editmode.idle_count = 0;
+        menu_editmode_next();
 
     } else if (ports_button_pressed(PORTS_BTN_UP, 0)) {
         menu_editmode.items[menu_editmode.pos].set(1);
@@ -242,9 +252,10 @@ static void menumode_handler(void)
 {
     if (ports_button_pressed(PORTS_BTN_STAR, 0)) {
         menumode_select();
-    } else if (ports_button_pressed(PORTS_BTN_UP, 0)) {
-        menumode_next();
     } else if (ports_button_pressed(PORTS_BTN_DOWN, 0)) {
+        /* DOWN = next, like down a list */
+        menumode_next();
+    } else if (ports_button_pressed(PORTS_BTN_UP, 0)) {
         menumode_prev();
     } else if (menumode.idle_count >= MENUMODE_IDLE_MAX_COUNT) {
         menumode_cancel();

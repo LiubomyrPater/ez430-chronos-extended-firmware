@@ -197,7 +197,9 @@ static void stopwatch_deactivated() {
     }
 }
 
-static void down_press() {
+/* DOWN: next lap (like down a list), UP: previous; both record a lap
+   while running */
+static void lap_prev() {
     if (sSwatch_conf.state == SWATCH_MODE_ON) {
         increment_lap_stopwatch();
     } else if (sSwatch_conf.laps != 0) {
@@ -212,7 +214,7 @@ static void down_press() {
     }
 }
 
-static void up_press() {
+static void lap_next() {
     if (sSwatch_conf.state == SWATCH_MODE_ON) {
         increment_lap_stopwatch();
     } else if (sSwatch_conf.laps != 0) {
@@ -256,8 +258,8 @@ void mod_stopwatch_init(void) {
     clear_stopwatch();
 
     menu_entry = menu_add_entry("STOP",
-                                &up_press,
-                                &down_press,
+                                &lap_prev,
+                                &lap_next,
                                 &num_press,
                                 NULL,
                                 NULL,
