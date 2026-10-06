@@ -38,6 +38,11 @@ PRY_W = 6.0          # pry notch for opening: width,
 PRY_DEPTH = 0.8      # depth into the 2 mm back wall (1.2 mm stay solid)
 PRY_H = 0.8          # and height below the lid edge
 
+# ledge below and pads above the back strip of the PCB: with no play the
+# first print clamped the PCB too hard, its back end sat higher than the
+# plug end and the lid stood ~0.3 mm open at the back
+PCB_PLAY = 0.15      # per side
+
 # derived
 HW_IN = D["pcb_w"] / 2 + GAP                 # inner half width
 HW_OUT = HW_IN + SIDE
@@ -87,7 +92,7 @@ def bottom():
     tray -= box(X_IN_BACK, X_IN_FRONT, -HW_IN, HW_IN, Z_BOT_IN, Z_SPLIT)
     # support under the back strip of the PCB (no parts there)
     tray += box(X_IN_BACK, -D["pcb_l"] + D["free_end"], -HW_IN, HW_IN,
-                Z_BOT_IN, 0)
+                Z_BOT_IN, -PCB_PLAY)
     # lip along both sides and the back
     lip = box(X_IN_BACK - LIP_T, X_IN_FRONT, -HW_IN - LIP_T, HW_IN + LIP_T,
               Z_SPLIT, Z_LIP)
@@ -131,7 +136,7 @@ def lid():
     for s in (1, -1):
         y0, y1 = sorted((s * (HW_IN - D["pad_w"]), s * HW_IN))
         cap += box(X_IN_BACK, -D["pcb_l"] + D["free_end"] - 0.5, y0, y1,
-                   D["pcb_t"], Z_TOP_IN)
+                   D["pcb_t"] + PCB_PLAY, Z_TOP_IN)
     # window over the LED
     x, y = D["led"]
     cap -= Pos(x, y, Z_TOP) * Cylinder(D["led_hole"] / 2, 2 * TOP + 2)

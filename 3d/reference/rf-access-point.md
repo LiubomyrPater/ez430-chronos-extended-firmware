@@ -72,3 +72,12 @@ Bottom side: MSP430F5509 (U1, QFN48 7 × 7 mm, max 1.0 mm), 32 kHz crystal
 - Only plastic around the antenna; the keep-out of the PCB is respected
   (no metal parts or screws).
 - Outside size about 33.4 × 19.4 × 9.7 mm, the plug sticks out 12.3 mm.
+
+## First print (2026-10)
+
+- Fits and clicks shut; the plug end closes flush.
+- The ledge and the lid pads at the antenna end touched the PCB with no
+  play: the PCB sat tilted (back end up) and the lid stood about 0.3 mm
+  open at the back, growing from the plug end (estimated from a photo).
+- Changed afterwards (not printed yet): `PCB_PLAY` 0.15 mm below and above
+  the back strip of the PCB.

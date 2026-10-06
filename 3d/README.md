@@ -53,4 +53,4 @@ Arch: `uv` from the installer or `pacman -S uv`. macOS: `brew install uv`.
 
 | Model | Parts | Status |
 |---|---|---|
-| [dongle_case](models/dongle_case.py) | `bottom`, `lid` | snap-fit case for the RF access point ([dimensions](reference/rf-access-point.md)), not printed yet |
+| [dongle_case](models/dongle_case.py) | `bottom`, `lid` | snap-fit case for the RF access point ([dimensions](reference/rf-access-point.md)), printed once, back supports lowered after it |
