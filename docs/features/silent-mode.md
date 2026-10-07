@@ -9,7 +9,8 @@ watch on 2026-10-06.
   confirms that the sound is on again.
 - While silent the **bell blinks on the clock screens** (only there; in
   the ALARM entry the bell still shows the alarm shown).
-- All sounds are muted: alarms, the level beep, any module.
+- All sounds are muted: alarms, event reminders, the level beep, any
+  module.
 - Alarms **blink the backlight** instead: ½ s on with each beep, until a
   button is pressed or 30 s pass. With the sound on, the backlight blinks
   together with the beeps.

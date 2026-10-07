@@ -192,7 +192,7 @@ static void refresh_screen(void)
 }
 
 /* the bell on the clock screen is drawn by the clock module */
-void clock_alarm_changed(void);
+void clock_icons_changed(void);
 #ifdef CONFIG_MOD_BACKLIGHT
 void backlight_off(void);
 #endif
@@ -212,7 +212,7 @@ static void alarm_ring(enum sys_message msg)
         /* bell back to normal: alarm state in ALARM, clock screens as
            drawn by the clock, off elsewhere */
         show_bell(alarm_active && (al_on & (1 << cur)));
-        clock_alarm_changed();
+        clock_icons_changed();
         return;
     }
 
@@ -419,7 +419,7 @@ void mod_alarm_init(void)
     /* restore the alarms saved before a reset or flashing */
     alarm_load();
     alarm_apply();
-    clock_alarm_changed();
+    clock_icons_changed();
 
     menu_add_entry("ALARM",
                    &up_pressed,

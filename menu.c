@@ -279,6 +279,31 @@ void menu_go_home(void)
         menumode.item->activate_fn();
 }
 
+struct menu *menu_current(void)
+{
+    return menumode.item;
+}
+
+/* show another module from code (e.g. a reminder), not while the menu or
+   an edit mode is open */
+void menu_switch_to(struct menu *item)
+{
+    if (item == menumode.item)
+        return;
+
+    if (menumode.item->deactivate_fn)
+        menumode.item->deactivate_fn();
+
+    menumode.item = item;
+
+    display_clear(0, 1);
+    display_clear(0, 2);
+    menu_arrows(0);
+
+    if (item->activate_fn)
+        item->activate_fn();
+}
+
 static void menuitem_handler(void) {
     if (ports_button_pressed(PORTS_BTN_LSTAR, 1)) {
         if (menumode.item->lstar_btn_fn)

@@ -88,6 +88,17 @@ void menu_editmode_next(void);
 */
 uint8_t menu_editmode_pos(void);
 
+/*!
+    \brief The module shown now.
+*/
+struct menu *menu_current(void);
+
+/*!
+    \brief Show another module from code (e.g. a reminder); only when
+    menu_is_active() is 0.
+*/
+void menu_switch_to(struct menu *item);
+
 /* Menu definitions and declarations */
 struct menu {
     /* menu item name */

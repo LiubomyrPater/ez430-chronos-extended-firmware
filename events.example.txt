@@ -1,0 +1,15 @@
+# Events for the EVENT module (scheduler). Copy to events.txt (not in git,
+# see make config: Event reminders -> Events file) and edit.
+#
+# DD.MM[.YYYY]  HH:MM  TEXT  [MELODY]
+#
+# - no year: every year; with a year: only once
+# - TEXT: up to 5 characters for line 2 of the LCD: letters A-Z (shown as
+#   the 7-segment font allows, some look odd: K, M, V, W, X), digits,
+#   space, - _ = ?
+# - MELODY: a file name from melodies/ without .rtttl (birthday,
+#   newyear); missing or unknown: the normal alarm beep
+# - up to 64 events
+15.03       09:00  BDAY   birthday
+31.12       23:55  NY     newyear
+24.12.2026  18:00  GIFT

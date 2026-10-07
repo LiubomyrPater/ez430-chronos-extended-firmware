@@ -66,6 +66,7 @@ set(source_files
 
     modules/battery.c
     modules/alarm.c
+    modules/event.c
     modules/music.c
     modules/reset.c
     modules/tide.c
@@ -121,6 +122,18 @@ else()
       BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/githash.h
   )
   add_dependencies(${openchronos_binary_filename} githash)
+
+  # table of the event module from the private events file and melodies/
+  # (the header is only rewritten when it changes)
+  add_custom_target(events
+      COMMAND
+        ${PYTHON_EXECUTABLE}
+        ${CMAKE_CURRENT_LIST_DIR}/tools/make_events.py
+        ${CMAKE_CURRENT_BINARY_DIR}/events_table.h
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/events_table.h
+  )
+  add_dependencies(${openchronos_binary_filename} events)
 
   # explicit config target
   add_custom_target(config

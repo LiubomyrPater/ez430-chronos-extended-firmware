@@ -413,9 +413,14 @@ static void clock_battery_symbol(void)
 uint8_t alarm_is_set(void);
 #endif
 
-/* bell only on the clock screens (not in SET:DT): blinking while silent,
-   otherwise on while any alarm is on */
-static void clock_bell_symbol(void)
+#ifdef CONFIG_MOD_EVENT
+uint8_t event_heart(void);
+#endif
+
+/* icons only on the clock screens (not in SET:DT). Bell: blinking while
+   silent, otherwise on while any alarm is on. Heart: on while an event of
+   today is open, blinking a few days before an event. */
+static void clock_icons(void)
 {
     enum display_segstate st = SEG_OFF | BLINK_OFF;
     uint8_t scr;
@@ -428,16 +433,29 @@ static void clock_bell_symbol(void)
             st = SEG_ON | BLINK_OFF;
 #endif
     }
-
     for (scr = 0; scr < SCREEN_SETUP; scr++)
         display_symbol(scr, LCD_ICON_ALARM, st);
+
+#ifdef CONFIG_MOD_EVENT
+    st = SEG_OFF | BLINK_OFF;
+    if (!edit_from_set) {
+        uint8_t h = event_heart();
+
+        if (h == 1)
+            st = SEG_ON | BLINK_OFF;
+        else if (h == 2)
+            st = SEG_ON | BLINK_ON;
+    }
+    for (scr = 0; scr < SCREEN_SETUP; scr++)
+        display_symbol(scr, LCD_ICON_HEART, st);
+#endif
 }
 
-/* the alarm module: an alarm was switched on/off (or loaded at start) */
-void clock_alarm_changed(void)
+/* alarm or event module: an icon has changed */
+void clock_icons_changed(void)
 {
     if (clock_active)
-        clock_bell_symbol();
+        clock_icons();
 }
 
 /* long STAR on the clock screen: sound off/on for all modules, a short
@@ -448,7 +466,7 @@ static void lstar_pressed(void)
 {
     buzzer_set_silent(!buzzer_is_silent());
     buzzer_play(sound_on_beep);
-    clock_bell_symbol();
+    clock_icons();
 }
 
 static void clock_activated()
@@ -467,7 +485,7 @@ static void clock_activated()
 #ifdef CONFIG_BATTERY_MONITOR
     clock_battery_symbol();
 #endif
-    clock_bell_symbol();
+    clock_icons();
 }
 
 static void clock_deactivated()
@@ -482,6 +500,9 @@ static void clock_deactivated()
     display_symbol(0, LCD_SEG_L1_COL, SEG_OFF);
     display_symbol(0, LCD_SYMB_PM, SEG_OFF);
     display_symbol(0, LCD_ICON_ALARM, SEG_OFF | BLINK_OFF);
+#ifdef CONFIG_MOD_EVENT
+    display_symbol(0, LCD_ICON_HEART, SEG_OFF | BLINK_OFF);
+#endif
 #ifdef CONFIG_BATTERY_MONITOR
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);
 #endif

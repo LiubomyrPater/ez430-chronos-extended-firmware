@@ -77,6 +77,11 @@ void buzzer_play_light(note *notes);
  * only the backlight. Not kept over a reset.
  */
 void buzzer_set_silent(uint8_t on);
+
+/*!
+ * \brief Stop the notes playing now (and their backlight).
+ */
+void buzzer_off(void);
 uint8_t buzzer_is_silent(void);
 extern note welcome[4];
 #endif /*BUZZER_H_*/

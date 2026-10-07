@@ -154,6 +154,16 @@ void buzzer_play(note *async_notes) {
         play(async_notes, 0);
 }
 
+/* stop the notes playing now (e.g. a long melody when a button is
+   pressed) */
+void buzzer_off(void) {
+    timer0_delay_callback_destroy();
+    if (notes) {
+        buzzer_stop();
+        notes = NULL;
+    }
+}
+
 void buzzer_play_light(note *async_notes) {
     play(async_notes, 1);
 }
