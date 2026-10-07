@@ -80,6 +80,12 @@ set(source_files
     modules/githash.c
     modules/backlight.c
     modules/altitude.c
+
+    # debug modules (make config: Debug), compiled to nothing when off
+    modules/acctest.c
+    modules/buzztest.c
+    modules/segtest.c
+    modules/awake.c
 )
 
 add_executable(${openchronos_binary_filename} ${source_files})

@@ -54,6 +54,13 @@ static uint8_t long_sent;
 volatile static uint8_t timer_20Hz_started = 0;
 static uint16_t last_press;
 
+#ifdef CONFIG_MOD_WIRETEST
+/* debug WIRE: button pins used as an antenna, ignored */
+volatile uint8_t ports_masked;
+#else
+#define ports_masked 0
+#endif
+
 /* 0 bit = ignore until release */
 static uint8_t silent_until_release = 0xff;
 
@@ -64,7 +71,7 @@ static void callback_20Hz()
 {
     static uint8_t last_state;
     /* ignore pins driven as outputs (e.g. BL pin while backlight is on) */
-    uint8_t buttons = P2IN & ALL_BUTTONS & ~P2DIR;
+    uint8_t buttons = P2IN & ALL_BUTTONS & ~P2DIR & ~ports_masked;
 
     ports_down_btns |= ((last_state ^ buttons) & buttons) & silent_until_release;
     /* (buttons that changed) */

@@ -3,7 +3,7 @@
 The white PCB has a Bosch **BMA250** accelerometer; the driver of the fork
 (`drivers/vti_as.c`, module "Accelerometer") only supports the VTI CMA3000
 of the black PCB. New driver `drivers/bmp_as.c`, checked on the watch on
-2026-10-04 with a test screen (removed 2026-10-06): the sensor answers,
+2026-10-04 with a test screen (AXYZ, now a [debug module](debug-modules.md)): the sensor answers,
 gravity shows up on the expected axes.
 
 ## Driver

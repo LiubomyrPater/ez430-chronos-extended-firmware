@@ -21,12 +21,6 @@ DATA["TEXT_GENERAL"] = {
     "type": "info",
 }
 
-DATA["CONFIG_DEBUG"] = {
-    "name": "Build debug code",
-    "default": False,
-    "help": "Sets CFLAGS and LDFLAGS for debugging",
-}
-
 DATA["USE_LCD_CHARGE_PUMP"] = {
     "name": "Use LCD Charge Pump (6 bytes)",
     "default": False,
@@ -37,12 +31,6 @@ DATA["USE_WATCHDOG"] = {
     "name": "Use Watchdog",
     "default": True,
     "help": "Protects the clock against deadlocks by rebooting it.",
-}
-
-DATA["CONFIG_RUNLOOP_INDICATOR"] = {
-    "name": "Show runloop indicator",
-    "default": False,
-    "help": "Enable or disable the runloop indicator (heart symbol blinks at each runloop)",
 }
 
 # RTC DRIVER #################################################################
@@ -210,7 +198,35 @@ DATA["TEXT_MODULES"] = {
     "type": "info"
 }
 
+debug_modules = []
 for key,field in modules.read_config():
+    if field.get("group") == "debug":
+        debug_modules.append((key, field))
+    else:
+        DATA[key] = field
+
+# DEBUG ######################################################################
+# test screens and diagnostics from the experiments: kept, but off for the
+# daily firmware
+
+DATA["TEXT_DEBUG"] = {
+    "name": "Debug (test screens and diagnostics, keep off for daily use)",
+    "type": "info"
+}
+
+DATA["CONFIG_DEBUG"] = {
+    "name": "Build debug code",
+    "default": False,
+    "help": "Sets CFLAGS and LDFLAGS for debugging (no effect since the CMake build)",
+}
+
+DATA["CONFIG_RUNLOOP_INDICATOR"] = {
+    "name": "Show runloop indicator",
+    "default": False,
+    "help": "Enable or disable the runloop indicator (heart symbol blinks at each runloop)",
+}
+
+for key,field in debug_modules:
     DATA[key] = field
 
 

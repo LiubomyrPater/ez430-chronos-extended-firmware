@@ -62,7 +62,9 @@ def read_config():
                 'ischild': (sectNr > 0)
             }
 
-            opt =  {'type': "bool", 'default': "", 'depends': "", 'encoding': None}
+            # group = debug: listed in the Debug part of make config
+            opt =  {'type': "bool", 'default': "", 'depends': "", 'encoding': None,
+                    'group': ""}
             for key,default in opt.items():
                 try:
                     item[key] = cfg.get(section, key)

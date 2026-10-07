@@ -141,6 +141,24 @@ void handle_events(void)
     send_events(msg);
 }
 
+#ifdef CONFIG_MOD_AWAKE
+/* debug AWAKE: Timer0 runs from ACLK / 2 (16384 Hz); TA0R read until two
+   reads agree, it is clocked asynchronously to the CPU */
+uint32_t awake_ticks;
+uint16_t awake_wakeups;
+
+static uint16_t awake_ta0r(void)
+{
+    uint16_t a, b;
+
+    do {
+        a = TA0R;
+        b = TA0R;
+    } while (a != b);
+    return a;
+}
+#endif
+
 /***************************************************************************
  ************************ INITIALIZATION ROUTINE ***************************
  **************************************************************************/
@@ -261,10 +279,22 @@ int main(void)
     mod_clock_set_init();
 #endif
 
+#ifdef CONFIG_MOD_AWAKE
+    /* debug AWAKE: count the CPU time awake, see modules/awake.c */
+    uint16_t t_wake = awake_ta0r();
+#endif
+
     /* main loop */
     while (1) {
+#ifdef CONFIG_MOD_AWAKE
+        awake_ticks += (uint16_t)(awake_ta0r() - t_wake);
+#endif
         /* Go to LPM3, wait for interrupts */
         enter_lpm_gie(LPM3_bits);
+#ifdef CONFIG_MOD_AWAKE
+        t_wake = awake_ta0r();
+        awake_wakeups++;
+#endif
 
 #ifdef CONFIG_RUNLOOP_INDICATOR
         debug_runloop_indicator();

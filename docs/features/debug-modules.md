@@ -1,0 +1,32 @@
+# Debug modules
+
+Test screens and diagnostics from the experiments, kept in the source but
+**off in the daily firmware**. They are listed in their own part
+**Debug** at the end of `make config` (with the old options "Build debug
+code" and "Show runloop indicator"); switch one on, build and flash, and
+the screen appears at the end of the menu (before SEt:dt). Added
+2026-10-07.
+
+| Screen | Module | What it shows | Result of the experiment |
+|---|---|---|---|
+| AXYZ | `acctest` | one accelerometer axis in mg, UP/DOWN switch X/Y/Z | BMA250 driver checked ([accelerometer.md](accelerometer.md)) |
+| BUZZ | `buzztest` | UP/DOWN play every note, line 1 octave and note | from the fork: find the loudest notes |
+| SEG | `segtest` | DOWN/UP step through the LCD symbols, number in line 1 | found kcal/km/mi for alarm 3 |
+| AWAKE | `awake` | CPU µs awake per second and wake-ups, the quietest minute | 48 µs/s, 459 µs/s with the altimeter |
+
+Details of the experiments: [../ideas/fun-experiments.md](../ideas/fun-experiments.md),
+[../ideas/accelerometer.md](../ideas/accelerometer.md),
+[../ideas/storage-mode.md](../ideas/storage-mode.md).
+
+## Notes
+
+- Each module is wrapped in `#ifdef CONFIG_MOD_…`, so when it is off it
+  adds nothing to the firmware, not even an interrupt handler. All of
+  them together add about 7 KB (27.4 KB in total, fits).
+- AXYZ and LEVEL power the accelerometer only while their screen is
+  open, so they do not get in each other's way.
+- Hooks outside the modules, compiled only when the module is on:
+  `ports_masked` in `drivers/ports.c` (WIRE), the awake time counter in
+  the main loop of `openchronos.c` (AWAKE).
+- How it works in `make config`: a module `.cfg` with `group = debug` is
+  listed under Debug (`tools/modules.py`, `tools/config.py`).
