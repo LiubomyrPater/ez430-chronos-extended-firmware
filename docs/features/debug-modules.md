@@ -3,7 +3,8 @@
 Test screens and diagnostics from the experiments, kept in the source but
 **off in the daily firmware**. They are listed in their own part
 **Debug** at the end of `make config` (with the old options "Build debug
-code" and "Show runloop indicator"); switch one on, build and flash, and
+code", kept for wired debugging with the USB FET, and "Show runloop
+indicator"); switch one on, build and flash, and
 the screen appears at the end of the menu (before SEt:dt). Added
 2026-10-07.
 

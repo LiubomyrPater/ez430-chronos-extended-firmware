@@ -217,7 +217,7 @@ DATA["TEXT_DEBUG"] = {
 DATA["CONFIG_DEBUG"] = {
     "name": "Build debug code",
     "default": False,
-    "help": "Sets CFLAGS and LDFLAGS for debugging (no effect since the CMake build)",
+    "help": "Sets CFLAGS and LDFLAGS for debugging with the USB FET (make usb-debug). Kept for wired debugging; no effect on the flags since the CMake build yet",
 }
 
 DATA["CONFIG_RUNLOOP_INDICATOR"] = {

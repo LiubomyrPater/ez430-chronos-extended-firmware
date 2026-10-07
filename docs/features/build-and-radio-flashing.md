@@ -77,6 +77,10 @@ make usb-install
 ```
 
 Slower, but works when radio flashing does not (e.g. broken firmware).
+Used by the user on 2026-09-30, before radio flashing worked. `prog`
+erases only the main flash (mspdebug: not information or boot memory), so
+the radio updater (RFBSL in the BSL area 0x1000), the alarms (info C) and
+the level calibration (info D) stay. Do not run `erase all` (mass erase).
 Connect the watch module to the FET, reset it, flash, disconnect: BOOT is
 shown, press any button except DOWN.
 
