@@ -12,9 +12,10 @@ every day, alarm 3 on chosen week days. Checked on the watch on
   days it rings on (below).
 - The **bell** shows whether the alarm shown is on; **#** switches it
   on/off.
-- **Long ✱** edits the alarm shown: **#** next field, **UP/DOWN** change
-  (hold for fast steps), **✱** saves. No button for 10 s: the edit is left
-  and the old values are kept.
+- **Long #** edits the alarm shown: **#** next field, **UP/DOWN** change
+  (hold for fast steps), **long #** saves (short beep). **✱** or no button
+  for 10 s: the old values are kept (✱ goes to the clock). Short # acts on
+  release, so it can be told apart from the long one.
 - An alarm rings for up to 30 s with the backlight blinking along and the
   bell blinking on any screen; any button stops it. Alarms with the same
   time ring once. In [silent mode](silent-mode.md) only the backlight

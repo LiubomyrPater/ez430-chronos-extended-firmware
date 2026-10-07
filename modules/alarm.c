@@ -406,8 +406,8 @@ static void num_pressed(void)
     show_bell(al_on & (1 << cur));
 }
 
-/* long STAR: edit the alarm shown */
-static void star_long_pressed(void)
+/* long NUM: edit the alarm shown */
+static void num_long_pressed(void)
 {
     refresh_screen();
     menu_editmode_start(&edit_save, &edit_cancel,
@@ -425,8 +425,8 @@ void mod_alarm_init(void)
                    &up_pressed,
                    &down_pressed,
                    &num_pressed,
-                   &star_long_pressed,
                    NULL,
+                   &num_long_pressed,
                    NULL,
                    &alarm_activated,
                    &alarm_deactivated);

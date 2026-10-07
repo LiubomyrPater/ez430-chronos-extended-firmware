@@ -33,6 +33,7 @@
 
 #include "drivers/ports.h"
 #include "drivers/display.h"
+#include "drivers/buzzer.h"
 
 #define MENUMODE_IDLE_MAX_COUNT 10
 #define MENU_EDITMODE_IDLE_MAX_COUNT 10
@@ -89,19 +90,42 @@ uint8_t menu_editmode_pos(void)
     return menu_editmode.pos;
 }
 
+/* end of the edit mode: save (long NUM) or keep the old values (STAR,
+   timeout) */
+static note editmode_saved[2] = {0x1931, 0x000F};
+
+static void editmode_end(uint8_t save)
+{
+    /* deselect item */
+    menu_editmode.items[menu_editmode.pos].deselect();
+    menu_arrows(0);
+
+    menu_editmode.enabled = 0;
+    menu_editmode.idle_count = 0;
+
+    if (save) {
+        menu_editmode.complete_fn();
+        buzzer_play(editmode_saved);
+    } else if (menu_editmode.cancel_fn) {
+        menu_editmode.cancel_fn();
+    }
+}
+
+/* Edit mode: # next field, UP/DOWN change, long # saves, STAR leaves to
+   the clock without saving, 10 s idle keeps the old values */
 static void editmode_handler(void)
 {
-    /* STAR button exits edit mode */
-    if (ports_button_pressed(PORTS_BTN_STAR, 0)) {
-        /* deselect item */
-        menu_editmode.items[menu_editmode.pos].deselect();
-        menu_arrows(0);
+    if (ports_button_pressed(PORTS_BTN_LNUM, 1)) {
+        editmode_end(1);
 
-        menu_editmode.complete_fn();
-        menu_editmode.enabled = 0;
-        menu_editmode.idle_count = 0;
+    } else if (ports_button_pressed(PORTS_BTN_STAR, 0)) {
+        editmode_end(0);
+        /* the cancel function may have gone home already (SET:DT) */
+        if (menumode.item != menu_head)
+            menu_go_home();
 
-    } else if (ports_button_pressed(PORTS_BTN_NUM, 0)) {
+    } else if (ports_button_pressed(PORTS_BTN_NUM, 1)) {
+        /* on release, so a long press can be told apart */
         menu_editmode_next();
 
     } else if (ports_button_pressed(PORTS_BTN_UP, 0)) {
@@ -121,13 +145,7 @@ static void editmode_handler(void)
         menu_editmode.idle_count = 0;
 
     } else if (menu_editmode.cancel_fn && menu_editmode.idle_count >= MENU_EDITMODE_IDLE_MAX_COUNT) {
-        /* deselect item */
-        menu_editmode.items[menu_editmode.pos].deselect();
-        menu_arrows(0);
-
-        menu_editmode.cancel_fn();
-        menu_editmode.enabled = 0;
-        menu_editmode.idle_count = 0;
+        editmode_end(0);
     }
 }
 
@@ -205,6 +223,11 @@ static void menumode_start(void)
     if (menumode.item == menu_head && menu_last_item)
         menumode.item = menu_last_item;
 
+    /* the clock itself is not in the menu: ✱ in a module, the 10 s
+       timeout and long ✱ in the menu lead back to it */
+    if (menumode.item == menu_head && menu_head->next != menu_head)
+        menumode.item = menu_head->next;
+
     /* enable edit mode */
     menumode.enabled = 1;
 
@@ -236,6 +259,8 @@ static void menumode_start(void)
 static void menumode_next(void) {
     menumode.idle_count = 0;
     menumode.item = menumode.item->next;
+    if (menumode.item == menu_head)
+        menumode.item = menu_head->next;    /* skip the clock */
     display_clear(0, 2);
     menumode_show_name();
 }
@@ -243,13 +268,19 @@ static void menumode_next(void) {
 static void menumode_prev(void) {
     menumode.idle_count = 0;
     menumode.item = menumode.item->prev;
+    if (menumode.item == menu_head)
+        menumode.item = menu_head->prev;    /* skip the clock */
     display_clear(0, 2);
     menumode_show_name();
 }
 
 static void menumode_handler(void)
 {
-    if (ports_button_pressed(PORTS_BTN_STAR, 0)) {
+    if (ports_button_pressed(PORTS_BTN_LSTAR, 1)) {
+        /* long STAR: leave the menu, back to the clock */
+        menumode_cancel();
+    } else if (ports_button_pressed(PORTS_BTN_STAR, 1)) {
+        /* STAR (on release, so a long press can be told apart): open */
         menumode_select();
     } else if (ports_button_pressed(PORTS_BTN_DOWN, 0)) {
         /* DOWN = next, like down a list */
