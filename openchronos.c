@@ -151,6 +151,7 @@ void handle_events(void)
    reads agree, it is clocked asynchronously to the CPU */
 uint32_t awake_ticks;
 uint16_t awake_wakeups;
+uint16_t awake_rtc_irq;     /* RTC second interrupts (drivers/rtca.c) */
 
 static uint16_t awake_ta0r(void)
 {

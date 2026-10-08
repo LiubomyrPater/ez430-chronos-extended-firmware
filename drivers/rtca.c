@@ -340,6 +340,12 @@ void RTC_A_ISR(void)
 
     /* second event (from the read ready interrupt flag) */
     if (iv == RTCIV_RTCRDYIFG) {    /* Did second changed */
+#ifdef CONFIG_MOD_AWAKE
+        {
+            extern uint16_t awake_rtc_irq;  /* debug AWAKE */
+            awake_rtc_irq++;
+        }
+#endif
         ev = RTCA_EV_SECOND;
         goto finish;
     }
