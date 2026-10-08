@@ -4,6 +4,8 @@
 
 import urwid
 import urwid.raw_display
+import os
+import shutil
 import sys
 
 import re, sys, random
@@ -430,6 +432,9 @@ class OpenChronosApp(object):
             elif isinstance(wid, urwid.CheckBox):
                 DATA[key]["value"] = wid.get_state()
 
+        # keep the previous configuration (config.h is not in git)
+        if os.path.exists("config.h"):
+            shutil.copyfile("config.h", "config.h.bak")
         fp = open("config.h", "w")
         fp.write("// !!!! DO NOT EDIT !!!, use: make config\n")
         fp.write(HEADER)

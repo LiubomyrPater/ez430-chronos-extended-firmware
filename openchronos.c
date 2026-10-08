@@ -245,8 +245,11 @@ void init_application(void)
     battery_load_measurement();
 #endif
 
-    /* drivers/temperature */
+#ifdef CONFIG_MOD_TEMPERATURE
+    /* drivers/temperature: only needed by the TEMP module (one ADC
+       conversion) */
     temperature_init();
+#endif
 
 #ifdef CONFIG_INFOMEM
     if (infomem_ready() == -2) {

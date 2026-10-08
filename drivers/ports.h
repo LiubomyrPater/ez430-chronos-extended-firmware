@@ -94,6 +94,7 @@ bool is_ports_button_pressed();
 /* Below functions are exclusive for openchronos.c & menu.c, do NOT use them directly */
 uint8_t ports_button_pressed(uint16_t btn, uint8_t with_longpress);
 uint8_t ports_button_repeat(uint8_t btn);
+void ports_buttons_swallow(void);
 void ports_buttons_clear(void);
 void ports_buttons_poll(void);
 void init_buttons(void);

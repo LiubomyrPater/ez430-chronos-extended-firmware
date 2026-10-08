@@ -167,6 +167,19 @@ void ports_buttons_clear(void)
 }
 
 /*
+  ignore the buttons held now until they are released: no short or long
+  press is reported for them (e.g. the press that stops an alarm)
+*/
+void ports_buttons_swallow(void)
+{
+    uint8_t held = P2IN & ALL_BUTTONS & ~P2DIR;
+
+    silent_until_release &= ~held;
+    long_sent |= held;
+    ports_buttons_clear();
+}
+
+/*
   button held longer than a long press: true on every 20 Hz tick
 */
 uint8_t ports_button_repeat(uint8_t btn)

@@ -49,6 +49,7 @@ static uint8_t alarm_active;    /* the ALARM menu entry is shown */
 
 static uint8_t tmp_hh, tmp_mm, tmp_days;
 static uint8_t ring_sec;
+static uint8_t ringing;
 
 static note alarm_notes[4] = {0x3234, 0x1900, 0x3234, 0x000F};
 
@@ -202,13 +203,22 @@ uint8_t alarm_is_set(void)
     return al_on;
 }
 
+/* for the clock screens: the bell blinks on all of them while ringing */
+uint8_t alarm_is_ringing(void)
+{
+    return ringing;
+}
+
 /***************************** ringing ************************************/
 
 static void alarm_ring(enum sys_message msg)
 {
     if ((msg & SYS_MSG_BUTTON) || ring_sec >= RING_SEC) {
-        ports_buttons_clear();
+        /* the press only stops the alarm: no screen change, no menu, no
+           long press action (silent mode) for it */
+        ports_buttons_swallow();
         sys_messagebus_unregister_all(&alarm_ring);
+        ringing = 0;
         /* bell back to normal: alarm state in ALARM, clock screens as
            drawn by the clock, off elsewhere */
         show_bell(alarm_active && (al_on & (1 << cur)));
@@ -239,8 +249,11 @@ static void alarm_minute(enum sys_message msg)
         /* the alarm blinks the backlight itself, even if it was on */
         backlight_off();
 #endif
-        /* blinking bell on any screen while it rings */
+        /* blinking bell on any screen while it rings (the clock draws it
+           on all its screens) */
+        ringing = 1;
         display_symbol(0, LCD_ICON_ALARM, SEG_ON | BLINK_ON);
+        clock_icons_changed();
         sys_messagebus_unregister_all(&alarm_ring);
         sys_messagebus_register(&alarm_ring,
                                 SYS_MSG_BUTTON | SYS_MSG_RTC_SECOND);

@@ -40,6 +40,11 @@ so alarms and reminders still ring. Checked on the watch on 2026-10-08.
 - Test: debug module **CRASH** ([debug-modules.md](debug-modules.md)):
   # resets like a brownout (software BOR), long # like a watchdog (PUC).
 - Cost: about 0.6 KB of flash, 20 bytes of RAM.
-- The watchdog is still off in the user's config (`USE_WATCHDOG`); with
-  this change it could be switched on, a hang would then recover by itself
-  within 16 s.
+- **Watchdog** (`USE_WATCHDOG` in `make config`, on in the user's config
+  since 2026-10-08, on trial for a few days): resets the watch when the
+  firmware hangs for 16 s (ACLK / 512K); it is cleared on every wake-up,
+  at least once per second. With the boot code above a hang becomes a
+  short reset with the time kept. All busy waits in the drivers are on
+  hardware flags (microseconds). The debug module **RLOG** logs every
+  reset with its cause (`SYSRSTIV`, read in `boot.c`) and time, to see
+  whether the watchdog fires during normal use.

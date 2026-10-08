@@ -583,8 +583,29 @@ char *_itopct(uint32_t low,uint32_t high,uint32_t n)
     return _sprintf("%3u", (((n*100)-(low*100))/(high-low)));
 }
 
+/* status symbols (icons, battery, arrows) are the same on all virtual
+   screens (the clock screens), whichever screen they are written to */
+static uint8_t status_symbol(enum display_segment symbol)
+{
+    return symbol == LCD_SYMB_ARROW_UP || symbol == LCD_SYMB_ARROW_DOWN
+           || symbol == LCD_SYMB_BATTERY
+           || (symbol >= LCD_ICON_HEART && symbol <= LCD_ICON_BEEPER3);
+}
+
 void display_symbol(uint8_t scr_nr, enum display_segment symbol, enum display_segstate state)
 {
+    if (display_screens && status_symbol(symbol)) {
+        uint8_t offset = (uint8_t *)segments_lcdmem[symbol] - LCD_MEM_1;
+        uint8_t bits = segments_bitmask[symbol];
+        uint8_t i;
+
+        for (i = 0; i < display_nrscreens; i++)
+            write_lcd_mem(display_screens[i].segmem + offset,
+                          display_screens[i].blkmem + offset, bits, bits,
+                          state);
+        return;
+    }
+
     if (symbol <= LCD_SEG_L2_DP) {
         // Get LCD memory address for symbol from table
         uint8_t *segmem = (uint8_t *)segments_lcdmem[symbol];

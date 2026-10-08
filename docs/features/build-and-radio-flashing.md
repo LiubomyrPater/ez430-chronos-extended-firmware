@@ -27,6 +27,19 @@ make
 Never run `make` with `sudo` (it leaves root owned files in the build
 directories).
 
+Every link prints the memory use, e.g.
+
+```
+Memory region         Used Size  Region Size  %age Used
+             RAM:         790 B       4094 B     19.30%
+             ROM:       25806 B      32640 B     79.06%
+```
+
+ROM is the flash for the firmware. If too many modules are switched on in
+`make config`, the link stops with "region `ROM' overflowed by N bytes":
+switch modules off until it fits (all debug modules together need about
+7 KB). `make config` keeps the previous settings in `config.h.bak`.
+
 `MSP430_TI` sets where the toolchain is. The toolchain file only adds
 `${MSP430_TI}/include` to the include path if it contains `msp430.h` (TI's
 package layout). With a distribution package at `/usr` this directory holds

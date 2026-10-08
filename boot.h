@@ -27,4 +27,26 @@ void boot_request_wait(void);
 /* the firmware has run for a while: reset the crash count */
 void boot_running(void);
 
+#ifdef CONFIG_MOD_RESETLOG
+/* debug RLOG: the last resets with their cause (SYSRSTIV) and time, in
+   RAM that survives resets (lost on a battery change) */
+#define RESET_LOG_LEN   8
+
+struct reset_entry {
+    uint8_t cause;              /* SYSRSTIV value of the reset */
+    uint8_t day, hour, min;     /* 0xff: time unknown */
+};
+
+struct reset_log {
+    uint16_t magic;
+    uint8_t next;               /* next slot in entries[] */
+    uint8_t count;              /* resets logged (max 255) */
+    struct reset_entry entries[RESET_LOG_LEN];
+};
+
+extern volatile struct reset_log reset_log;
+
+void reset_log_clear(void);
+#endif
+
 #endif /* __BOOT_H__ */

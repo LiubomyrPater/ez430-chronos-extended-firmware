@@ -51,6 +51,47 @@ static volatile struct {
     uint8_t skips;              /* resets without BOOT, not yet running */
 } boot_state __attribute__((section(".noinit")));
 
+#ifdef CONFIG_MOD_RESETLOG
+#define RESET_LOG_MAGIC 0x524C  /* "RL" */
+
+volatile struct reset_log reset_log __attribute__((section(".noinit")));
+
+void reset_log_clear(void)
+{
+    reset_log.next = 0;
+    reset_log.count = 0;
+    reset_log.magic = RESET_LOG_MAGIC;
+}
+
+/* the cause of this reset (highest priority one, reading SYSRSTIV clears
+   it) with the time, after the RTC has been restored */
+static void reset_log_record(uint8_t time_ok)
+{
+    volatile struct reset_entry *e;
+    uint16_t cause = SYSRSTIV;
+
+    while (SYSRSTIV)
+        ;                           /* clear the other pending causes */
+
+    if (reset_log.magic != RESET_LOG_MAGIC
+        || reset_log.next >= RESET_LOG_LEN)
+        reset_log_clear();
+
+    e = &reset_log.entries[reset_log.next];
+    e->cause = cause;
+    if (time_ok) {
+        e->day = RTCDAY;
+        e->hour = RTCHOUR;
+        e->min = RTCMIN;
+    } else {
+        e->day = e->hour = e->min = 0xff;
+    }
+    reset_log.next = (reset_log.next + 1) % RESET_LOG_LEN;
+    if (reset_log.count < 255)
+        reset_log.count++;
+}
+#endif
+
 void boot_request_wait(void)
 {
     boot_state.magic = BOOT_MAGIC;
@@ -138,6 +179,10 @@ static uint8_t apply_flash_time(void)
 static uint8_t boot_must_wait(uint8_t flashed)
 {
     uint8_t time_ok = rtca_restore_saved();
+
+#ifdef CONFIG_MOD_RESETLOG
+    reset_log_record(time_ok);
+#endif
 
     if (boot_state.magic != BOOT_MAGIC) {
         /* battery change or first start: RAM is new */

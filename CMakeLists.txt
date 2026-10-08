@@ -88,6 +88,7 @@ set(source_files
     modules/segtest.c
     modules/awake.c
     modules/crashtest.c
+    modules/resetlog.c
 )
 
 add_executable(${openchronos_binary_filename} ${source_files})
@@ -100,15 +101,19 @@ target_link_libraries(${openchronos_binary_filename} m)
 target_link_options(${openchronos_binary_filename} PRIVATE
     -Wl,--section-start=.flash_time=0xff6e)
 
+# flash (ROM) and RAM use after every link; too many modules in make config
+# stop the build with "region `ROM' overflowed by N bytes"
+target_link_options(${openchronos_binary_filename} PRIVATE
+    -Wl,--print-memory-usage)
+
 add_custom_command(TARGET ${openchronos_binary_filename} POST_BUILD
   COMMAND
     ${CMAKE_SIZE} "${openchronos_binary_filename}"
-  DEPENDS
-    ${openchronos_binary_filename}
   )
 
-find_package(PythonInterp)
-if(NOT PYTHONINTERP_FOUND)
+find_package(Python3 COMPONENTS Interpreter)
+set(PYTHON_EXECUTABLE ${Python3_EXECUTABLE})
+if(NOT Python3_Interpreter_FOUND)
   message(WARNING "Python interpreter not found - Python tools disabled")
   file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/githash.h "#define GITHASH \"-------\"\n")
 else()

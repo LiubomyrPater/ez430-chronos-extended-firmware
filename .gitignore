@@ -15,6 +15,7 @@ CMakeFiles/
 Makefile
 cmake_install.cmake
 config.h
+config.h.bak
 doc/
 modinit.c
 openchronos.elf

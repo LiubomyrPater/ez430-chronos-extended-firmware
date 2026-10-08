@@ -411,6 +411,7 @@ static void clock_battery_symbol(void)
 
 #ifdef CONFIG_MOD_ALARM
 uint8_t alarm_is_set(void);
+uint8_t alarm_is_ringing(void);
 #endif
 
 #ifdef CONFIG_MOD_EVENT
@@ -418,7 +419,7 @@ uint8_t event_heart(void);
 #endif
 
 /* icons only on the clock screens (not in SET:DT). Bell: blinking while
-   silent, otherwise on while any alarm is on. Heart: on while an event of
+   silent or while an alarm rings, otherwise on while any alarm is on. Heart: on while an event of
    today is open, blinking a few days before an event. */
 static void clock_icons(void)
 {
@@ -428,6 +429,10 @@ static void clock_icons(void)
     if (!edit_from_set) {
         if (buzzer_is_silent())
             st = SEG_ON | BLINK_ON;
+#ifdef CONFIG_MOD_ALARM
+        else if (alarm_is_ringing())
+            st = SEG_ON | BLINK_ON;
+#endif
 #ifdef CONFIG_MOD_ALARM
         else if (alarm_is_set())
             st = SEG_ON | BLINK_OFF;

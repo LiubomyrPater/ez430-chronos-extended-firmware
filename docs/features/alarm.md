@@ -17,12 +17,16 @@ every day, alarm 3 on chosen week days. Checked on the watch on
   for 10 s: the old values are kept (✱ goes to the clock). Short # acts on
   release, so it can be told apart from the long one.
 - An alarm rings for up to 30 s with the backlight blinking along and the
-  bell blinking on any screen; any button stops it. Alarms with the same
-  time ring once. In [silent mode](silent-mode.md) only the backlight
+  bell blinking on any screen; any button stops it and does nothing else
+  (no screen change, no menu, no long press action; the press is ignored
+  until the button is released, `ports_buttons_swallow()`). Alarms with
+  the same time ring once. In [silent mode](silent-mode.md) only the backlight
   blinks.
 - **Clock screens**: the bell is on while at least one alarm is on
-  (blinking in silent mode). It is not shown in the menu, other modules or
-  SEt:dt.
+  (blinking in silent mode). All three clock screens show the same status
+  icons (bell, heart, battery, arrows): `display_symbol()` writes them to
+  every virtual screen. The bell is not shown in the menu, other modules
+  or SEt:dt.
 
 ## Alarm 3: week days
 
