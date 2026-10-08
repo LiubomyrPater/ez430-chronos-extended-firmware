@@ -68,6 +68,7 @@
 #include "messagebus.h"
 #include "menu.h"
 #include "modinit.h"
+#include "boot.h"
 
 /* Driver */
 #include "drivers/display.h"
@@ -112,6 +113,10 @@ void handle_events(void)
     if (msg & SYS_MSG_RTC_SECOND) {
         menu_timeout_poll();
     }
+
+    /* running for a minute: a later reset is not a crash loop */
+    if (msg & SYS_MSG_RTC_MINUTE)
+        boot_running();
 
 #ifdef CONFIG_MOD_ALTITUDE
     // Event from : "driver/pressure"

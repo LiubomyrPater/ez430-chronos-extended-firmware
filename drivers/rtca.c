@@ -24,6 +24,58 @@
 
 #include "rtca.h"
 
+#define SAVED_MAGIC 0x5254      /* "RT" */
+
+static volatile struct rtca_saved saved __attribute__((section(".noinit")));
+
+static uint16_t saved_check(void)
+{
+    return SAVED_MAGIC ^ saved.year ^ ((saved.mon << 8) | saved.day)
+           ^ ((saved.dow << 8) | saved.hour) ^ ((saved.min << 8) | saved.sec);
+}
+
+static void save_time(void)
+{
+    saved.magic = 0;                /* invalid while being written */
+    saved.year = rtca_time.year;
+    saved.mon = rtca_time.mon;
+    saved.day = rtca_time.day;
+    saved.dow = rtca_time.dow;
+    saved.hour = rtca_time.hour;
+    saved.min = rtca_time.min;
+    saved.sec = rtca_time.sec;
+    saved.check = saved_check();
+    saved.magic = SAVED_MAGIC;
+}
+
+/* runs in the boot code before .data/.bss are set up: registers and
+   .noinit only */
+uint8_t rtca_restore_saved(void)
+{
+    /* still running (reset without BOR, e.g. watchdog): nothing to do */
+    if ((RTCCTL01 & (RTCMODE | RTCHOLD)) == RTCMODE)
+        return 1;
+
+    if (saved.magic != SAVED_MAGIC || saved.check != saved_check()
+        || saved.mon < 1 || saved.mon > 12 || saved.day < 1
+        || saved.day > 31 || saved.hour > 23 || saved.min > 59
+        || saved.sec > 59)
+        return 0;
+
+    RTCCTL01 = RTCMODE | RTCHOLD;
+    /* about one second is lost by the reset */
+    RTCSEC = saved.sec < 59 ? saved.sec + 1 : saved.sec;
+    RTCMIN = saved.min;
+    RTCHOUR = saved.hour;
+    RTCDAY = saved.day;
+    RTCDOW = saved.dow;
+    RTCMON = saved.mon;
+    RTCYEARL = saved.year & 0xff;
+    RTCYEARH = saved.year >> 8;
+    RTCCTL01 &= ~RTCHOLD;
+    return 1;
+}
+
 #ifdef CONFIG_RTC_DST
 #include "rtc_dst.h"
 #endif
@@ -337,6 +389,8 @@ void RTC_A_ISR(void)
     }
 
 finish:
+    save_time();
+
     /* append events, since ISR could be triggered
      multipe times until rtca_last_event gets parsed */
     rtca_last_event |= ev;

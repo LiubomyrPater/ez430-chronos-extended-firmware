@@ -28,10 +28,12 @@
 /* drivers */
 #include "drivers/display.h"
 #include "drivers/utils.h"
+#include "boot.h"
 
 static void num_press()
 {
-    /* reset microcontroller */
+    /* reset microcontroller, stop on the BOOT screen (to flash) */
+    boot_request_wait();
     REBOOT();
 }
 

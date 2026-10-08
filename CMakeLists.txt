@@ -87,6 +87,7 @@ set(source_files
     modules/buzztest.c
     modules/segtest.c
     modules/awake.c
+    modules/crashtest.c
 )
 
 add_executable(${openchronos_binary_filename} ${source_files})

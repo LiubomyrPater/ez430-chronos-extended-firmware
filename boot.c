@@ -36,8 +36,33 @@
 
 
 #include "openchronos.h"
+#include "boot.h"
 #include "drivers/pmm.h"
 #include "drivers/wdt.h"
+#include "drivers/rtca.h"
+
+/* kept in RAM over a reset (.noinit, not cleared at start) */
+#define BOOT_MAGIC      0x4254  /* "BT" */
+#define BOOT_MAX_SKIPS  3       /* crashes in a row before BOOT waits */
+
+static volatile struct {
+    uint16_t magic;
+    uint8_t wait;               /* RESET entry asked for the BOOT screen */
+    uint8_t skips;              /* resets without BOOT, not yet running */
+} boot_state __attribute__((section(".noinit")));
+
+void boot_request_wait(void)
+{
+    boot_state.magic = BOOT_MAGIC;
+    boot_state.wait = 1;
+}
+
+void boot_running(void)
+{
+    boot_state.magic = BOOT_MAGIC;
+    boot_state.wait = 0;
+    boot_state.skips = 0;
+}
 
 /* Entry point of of the Flash Updater in BSL memory */
 #define CALL_RFSBL()   ((void (*)())0x1000)()
@@ -77,13 +102,13 @@ static const struct flash_time flash_time
 
 /* Start the RTC with the time of flashing, only on the first boot after
    flashing. rtca_init() keeps the RTC running if it was started here. */
-static void apply_flash_time(void)
+static uint8_t apply_flash_time(void)
 {
     /* volatile: the contents are patched after compilation */
     volatile struct flash_time *ft = (volatile struct flash_time *)&flash_time;
 
     if (ft->year == 0xffff || ft->applied != 0xffff)
-        return;
+        return 0;
 
     /* calendar mode (resets the time registers), hold */
     RTCCTL01 = RTCMODE | RTCHOLD;
@@ -105,6 +130,30 @@ static void apply_flash_time(void)
     ft->applied = 0;
     FCTL1 = FWKEY;
     FCTL3 = FWKEY | LOCK;
+    return 1;
+}
+
+/* wait on the BOOT screen? Not after an unexpected reset with the time
+   kept: start the firmware right away so the alarms still ring */
+static uint8_t boot_must_wait(uint8_t flashed)
+{
+    uint8_t time_ok = rtca_restore_saved();
+
+    if (boot_state.magic != BOOT_MAGIC) {
+        /* battery change or first start: RAM is new */
+        boot_state.magic = BOOT_MAGIC;
+        boot_state.wait = 0;
+        boot_state.skips = 0;
+        return 1;
+    }
+    if (flashed || !time_ok || boot_state.wait
+        || boot_state.skips >= BOOT_MAX_SKIPS) {
+        boot_state.wait = 0;
+        boot_state.skips = 0;
+        return 1;
+    }
+    boot_state.skips++;
+    return 0;
 }
 
 
@@ -215,6 +264,40 @@ void jump_to_rfbsl()
 }
 
 
+/* the BOOT screen; a normal function (crt_0042 is naked, no locals and
+   no return there) */
+static void __attribute__((noinline)) boot_menu(void)
+{
+    /* Set time of flashing (RTC runs from ACLK, which is stable now) */
+    uint8_t flashed = apply_flash_time();
+
+    if (!boot_must_wait(flashed)) {
+        /* DOWN held during the reset still enters the radio updater */
+        __delay_cycles(12000);      /* 1 ms for the pull-downs */
+        if ((P2IN & ALL_BUTTONS) == PORTS_BTN_DOWN_PIN)
+            jump_to_rfbsl();
+        WDTCTL = WDTPW | WDTHOLD;
+        SFRIE1 &= ~WDTIE;
+        return;
+    }
+
+    /* Enable global interrupts */
+    __enable_interrupt();
+
+    /* loop if no button is pressed, enter RFBSL if down button is pressed */
+    do {
+        _BIS_SR(LPM3_bits | GIE);
+        __no_operation();
+
+        if ((P2IN & ALL_BUTTONS) == PORTS_BTN_DOWN_PIN)
+            jump_to_rfbsl();
+
+    } while ((P2IN & ALL_BUTTONS) == 0);
+
+    /* Disable them again, they will be re-enabled later on in main() */
+    __disable_interrupt();
+}
+
 /* put bootmenu in the crt_0042 section which is executed before main */
 __attribute__((naked, section(".crt_0042"), used))
 static void crt_0042(void)
@@ -237,9 +320,6 @@ static void crt_0042(void)
     /* Configure CPU clock for 12MHz */
     initialize_cpu_12mhz();
 
-    /* Set time of flashing (RTC runs from ACLK, which is stable now) */
-    apply_flash_time();
-
     /* Configure buttons for input */
     initialize_buttons();
 
@@ -261,21 +341,7 @@ static void crt_0042(void)
         SFRIE1 |= WDTIE;
     }
 
-    /* Enable global interrupts */
-    __enable_interrupt();
-
-    /* loop if no button is pressed, enter RFBSL if down button is pressed */
-    do {
-        _BIS_SR(LPM3_bits | GIE);
-        __no_operation();
-
-        if ((P2IN & ALL_BUTTONS) == PORTS_BTN_DOWN_PIN)
-            jump_to_rfbsl();
-
-    } while ((P2IN & ALL_BUTTONS) == 0);
-
-    /* Disable them again, they will be re-enabled later on in main() */
-    __disable_interrupt();
+    boot_menu();
 }
 
 __attribute__((interrupt(WDT_VECTOR)))

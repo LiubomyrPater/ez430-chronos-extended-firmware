@@ -56,6 +56,21 @@ struct DATETIME {
 
 extern struct DATETIME rtca_time;
 
+/* Copy of the time in RAM that is not cleared at start (.noinit), written
+   every second. A reset that stops the RTC (brownout, RESET entry) keeps
+   the RAM, so the boot code can start the RTC again with this time
+   (rtca_restore_saved); after a battery change the check fails. */
+struct rtca_saved {
+    uint16_t magic;
+    uint16_t year;
+    uint8_t mon, day, dow, hour, min, sec;
+    uint16_t check;
+};
+
+/* boot code: start the RTC with the saved time if it is not running;
+   1 if the time is running now (kept or restored) */
+uint8_t rtca_restore_saved(void);
+
 // Holds 12h/24h choice
 extern uint8_t display_am_pm;
 

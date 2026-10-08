@@ -18,6 +18,7 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Accelerometer](accelerometer.md) | BMA250 driver for the white PCB |
 | [Spirit level](level.md) | LEVEL: tilt in mm/m on both axes, beep when level along 12–6, calibration by turning 180° |
 | [Days until the new year](new-year-countdown.md) | third clock screen (#): next year and days until it |
+| [Clock back after a reset](boot-after-reset.md) | BOOT waits only after a battery change, flashing, RESET or a crash loop; otherwise the clock comes right back with the time kept |
 | [Event reminders](event-reminders.md) | EVENT: birthdays and other events from a private text file, melody per event, snooze 1 h, heart on the clock |
 | [Silent mode](silent-mode.md) | long ✱ on the clock: sound off, blinking bell, alarms blink the backlight |
 | [Alarms](alarm.md) | three alarms, the third on chosen week days; bell only on the clock screens; kept after a reset and radio flashing |

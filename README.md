@@ -115,6 +115,10 @@ If the display shows BOOT you have successfully reset the watch and
 are now in the boot menu. Press the DOWN button to enter the wireless
 flash updater (RFBSL). Any other button will run the watch firmware.
 
+After an unexpected reset (e.g. a brownout) the watch does not wait on
+BOOT but shows the clock right away with the time kept, see
+[docs/features/boot-after-reset.md](docs/features/boot-after-reset.md).
+
 Useful links
 -------------
 

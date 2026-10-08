@@ -14,8 +14,10 @@ and the clock is already running with that time on the BOOT screen.
 - Local time of the computer, including daylight saving time; the watch
   derives its DST state from the date.
 - The time is applied **only once**, on the first boot after flashing. A
-  later reset or battery change starts with the default time
-  (2021-01-01 00:00) instead of going back to the stale flashing time.
+  later reset keeps the running time (since 2026-10-08,
+  [boot-after-reset.md](boot-after-reset.md)); a battery change starts
+  with the default time (2021-01-01 00:00), never with the stale flashing
+  time.
 - Flashing with the USB FET (`make usb-install`) does not set the time.
 
 ## Options
