@@ -266,4 +266,5 @@ void mod_stopwatch_init(void) {
                                 NULL,
                                 &stopwatch_activated,
                                 &stopwatch_deactivated);
+    menu_set_icon(menu_entry, LCD_ICON_STOPWATCH, 1);
 }

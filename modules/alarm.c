@@ -386,13 +386,13 @@ void mod_alarm_init(void)
     alarm_apply();
     clock_icons_changed();
 
-    menu_add_entry("ALARM",
-                   NULL,
-                   NULL,
-                   &num_pressed,
-                   NULL,
-                   &num_long_pressed,
-                   NULL,
-                   &alarm_activated,
-                   &alarm_deactivated);
+    menu_set_icon(menu_add_entry("ALARM",
+                                 NULL,
+                                 NULL,
+                                 &num_pressed,
+                                 NULL,
+                                 &num_long_pressed,
+                                 NULL,
+                                 &alarm_activated,
+                                 &alarm_deactivated), LCD_ICON_ALARM, 1);
 }

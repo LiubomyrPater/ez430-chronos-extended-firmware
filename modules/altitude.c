@@ -321,13 +321,14 @@ static void up_down_pressed(void)
 /************************ init **********************************/
 void mod_altitude_init()
 {
-	menu_add_entry("ALTI",
-				   &up_down_pressed,        /* up         */
-				   &up_down_pressed,        /* down       */
-				   &num_pressed,            /* num        */
-				   NULL,                    /* star long  */
-				   &num_long_pressed,       /* num long   */
-				   NULL,                    /* up + down  */
-				   &altitude_activated,     /* activate   */
-				   &altitude_deactivated);  /* deactivate */
+	menu_set_icon(menu_add_entry("ALTI",
+				                 &up_down_pressed,        /* up         */
+				                 &up_down_pressed,        /* down       */
+				                 &num_pressed,            /* num        */
+				                 NULL,                    /* star long  */
+				                 &num_long_pressed,       /* num long   */
+				                 NULL,                    /* up + down  */
+				                 &altitude_activated,     /* activate   */
+				                 &altitude_deactivated), /* deactivate */
+	              LCD_UNIT_L1_M, 1);             /* menu icon  */
 }

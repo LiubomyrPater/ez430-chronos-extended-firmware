@@ -143,8 +143,9 @@ static void rlog_deactivate(void)
 
 void mod_resetlog_init(void)
 {
-    menu_add_entry("RLOG", &rlog_up, &rlog_down, NULL, NULL, &rlog_clear,
-                   NULL, &rlog_activate, &rlog_deactivate);
+    menu_set_icon(menu_add_entry("RLOG", &rlog_up, &rlog_down, NULL, NULL,
+                                 &rlog_clear, NULL, &rlog_activate,
+                                 &rlog_deactivate), LCD_ICON_RECORD, 1);
 }
 
 #endif /* CONFIG_MOD_RESETLOG */

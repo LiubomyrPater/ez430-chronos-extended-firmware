@@ -153,6 +153,15 @@ static void editmode_handler(void)
 /******************** Menu mode ********************/
 /***************************************************/
 
+/* the icon of the selected entry blinks while the menu is open */
+static void menumode_icon(enum display_segstate state)
+{
+    uint8_t i;
+
+    for (i = 0; i < menumode.item->icon_n; i++)
+        display_symbol(0, menumode.item->icon + i, state);
+}
+
 static void menumode_select(void)
 {
     /* exit menu mode */
@@ -174,8 +183,9 @@ static void menumode_select(void)
     display_symbol(0, LCD_UNIT_L1_DEGREE, SEG_OFF);
 #endif
 
-    /* stop blinking name of current selected module */
+    /* stop blinking name and icon of current selected module */
     display_chars(0, LCD_SEG_L2_4_0, NULL, BLINK_OFF);
+    menumode_icon(SEG_OFF | BLINK_OFF);
 
     /* activate item */
     if (menumode.item->activate_fn)
@@ -185,6 +195,7 @@ static void menumode_select(void)
 void menumode_cancel(void)
 {
     /* menu left open without choosing: always back to the clock */
+    menumode_icon(SEG_OFF | BLINK_OFF);
     menumode.item = menu_head;
     menumode_select();
 }
@@ -207,6 +218,7 @@ static void menumode_show_name(void)
     }
     buf[i] = '\0';
     display_chars(0, LCD_SEG_L2_4_0, buf, SEG_SET);
+    menumode_icon(SEG_ON | BLINK_ON);
 }
 
 static void menumode_start(void)
@@ -258,6 +270,7 @@ static void menumode_start(void)
 
 static void menumode_next(void) {
     menumode.idle_count = 0;
+    menumode_icon(SEG_OFF | BLINK_OFF);
     menumode.item = menumode.item->next;
     if (menumode.item == menu_head)
         menumode.item = menu_head->next;    /* skip the clock */
@@ -267,6 +280,7 @@ static void menumode_next(void) {
 
 static void menumode_prev(void) {
     menumode.idle_count = 0;
+    menumode_icon(SEG_OFF | BLINK_OFF);
     menumode.item = menumode.item->prev;
     if (menumode.item == menu_head)
         menumode.item = menu_head->prev;    /* skip the clock */
@@ -446,8 +460,15 @@ struct menu* menu_add_entry(char const *name,
     menu_p->updown_btn_fn = updown_btn_fn;
     menu_p->activate_fn = activate_fn;
     menu_p->deactivate_fn = deactivate_fn;
+    menu_p->icon_n = 0;
 
     return menu_p;
+}
+
+void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count)
+{
+    item->icon = icon;
+    item->icon_n = count;
 }
 
 void menu_editmode_start(void (* complete_fn)(void),

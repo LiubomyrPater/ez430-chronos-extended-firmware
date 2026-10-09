@@ -99,6 +99,13 @@ struct menu *menu_current(void);
 */
 void menu_switch_to(struct menu *item);
 
+/*!
+    \brief Icon that blinks in the menu while this entry is selected:
+    \b count symbols from \b icon on (enum display_segment, e.g.
+    LCD_ICON_BEEPER1 and 3 for the broadcast arcs).
+*/
+void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count);
+
 /* Menu definitions and declarations */
 struct menu {
     /* menu item name */
@@ -119,6 +126,9 @@ struct menu {
     void (*activate_fn)(void);
     /* Pointer to deactivate function */
     void (*deactivate_fn)(void);
+    /* icon blinking in the menu: first symbol and number of symbols */
+    uint8_t icon;
+    uint8_t icon_n;
     /* pointer to next menu item */
     struct menu *next;
     struct menu *prev;

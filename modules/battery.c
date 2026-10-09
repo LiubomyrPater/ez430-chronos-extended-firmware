@@ -134,13 +134,13 @@ static void battery_deactivate(void)
 
 void mod_battery_init(void)
 {
-    menu_add_entry("BATT",
-                   &up_down_pressed,
-                   &up_down_pressed,
-                   &num_pressed,
-                   NULL,
-                   NULL,
-                   NULL,
-                   &battery_activate,
-                   &battery_deactivate);
+    menu_set_icon(menu_add_entry("BATT",
+                                 &up_down_pressed,
+                                 &up_down_pressed,
+                                 &num_pressed,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 &battery_activate,
+                                 &battery_deactivate), LCD_SYMB_BATTERY, 1);
 }

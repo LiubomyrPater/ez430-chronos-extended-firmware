@@ -171,8 +171,8 @@ static void second(enum sys_message msg)
 static void radio_off(void)
 {
     /* only once per session. The listeners stay registered until SYNC is
-       left: radio_off() also runs inside poll(), and removing listeners
-       while the message bus walks its list makes it call freed nodes.
+       left: radio_off() also runs inside poll() (the message bus copes
+       with that since then, but this keeps it simple).
        close_radio() is not used: after the stack's sleep (SXOFF) its
        radio_reset() hangs (watchdog reset after DONE). Instead the stack
        wakes the radio its own way, then it is powered down as at boot. */
@@ -227,6 +227,7 @@ static void sync_deactivate(void)
 
 void mod_sync_init(void)
 {
-    menu_add_entry("SYNC", NULL, NULL, NULL, NULL, NULL, NULL,
-                   &sync_activate, &sync_deactivate);
+    menu_set_icon(menu_add_entry("SYNC", NULL, NULL, NULL, NULL, NULL, NULL,
+                                 &sync_activate, &sync_deactivate),
+                  LCD_ICON_BEEPER1, 3);
 }

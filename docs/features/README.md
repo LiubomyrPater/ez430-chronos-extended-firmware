@@ -23,3 +23,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Silent mode](silent-mode.md) | long ✱ on the clock: sound off, blinking bell, alarms blink the backlight |
 | [Alarm](alarm.md) | one alarm on chosen week days; bell only on the clock screens; kept after a reset and radio flashing |
 | [Time sync over radio](radio-time-sync.md) | SYNC sets the time from the computer through the kit dongle (SimpliciTI); works, off by default (does not fit with EVENT) |
+| [Blinking icon in the menu](menu-icons.md) | the selected menu entry blinks its icon: stopwatch, bell, battery, heart, m, radio arcs |

@@ -549,4 +549,5 @@ void mod_event_init(void)
                                 NULL,
                                 &event_activate,
                                 &event_deactivate);
+    menu_set_icon(event_menu, LCD_ICON_HEART, 1);
 }
