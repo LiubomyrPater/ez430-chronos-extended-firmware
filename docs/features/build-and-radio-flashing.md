@@ -73,7 +73,11 @@ was implemented for this; it just follows from the two steps above.
 The watch also gets the
 computer's time, see [time-on-flash.md](time-on-flash.md).
 
-If it fails, run it again. To see the communication with the dongle:
+If it fails, run it again. A transfer that broke off leaves the display
+**dark**: the main flash is already erased and the updater keeps waiting
+for the firmware, even for hours (seen 2026-10-09). Just run
+`make radio-install` again without touching the watch; the battery or the
+USB FET are not needed. To see the communication with the dongle:
 
 ```bash
 python3 contrib/ChronosTool.py -v rfbsl openchronos.txt
