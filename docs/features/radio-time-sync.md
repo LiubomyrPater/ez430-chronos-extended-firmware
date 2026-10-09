@@ -51,9 +51,10 @@ left); afterwards it is powered down as at boot.
 - Shutting the radio down: the driver's `close_radio()` hangs after the
   stack's sleep (SXOFF) in `radio_reset()` → watchdog reset after DONE.
   Now the stack wakes the radio its own way, then `radio_powerdown()`.
-- Listeners must not be removed from the message bus inside a listener
-  that may run in the same pass as them: the bus walks on into freed
-  nodes. SYNC removes its listeners only when it is left.
+- Removing listeners from the message bus inside a listener made the bus
+  walk on into freed nodes. Fixed in `messagebus.c` (nodes are only
+  disabled during a pass and freed after it); SYNC removes its listeners
+  only when it is left anyway.
 - The stack's delay uses Timer1, the buzzer's timer: it is reset for the
   buzzer when the radio goes off.
 
