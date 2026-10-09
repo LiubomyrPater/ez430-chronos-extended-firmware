@@ -81,6 +81,7 @@ set(source_files
     modules/githash.c
     modules/backlight.c
     modules/altitude.c
+    modules/pressure.c
     modules/sync.c
 
     # SimpliciTI (TI's network stack, end device), used by the SYNC module;

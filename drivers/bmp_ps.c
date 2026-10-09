@@ -247,12 +247,12 @@ uint16_t bmp_ps_read_temp(void)
 
     temperature = ((bmp_param_b5 + 8) / 16);  // temperature in 0.1°C
 
-    // Convert from °C to K
-    if (temperature < 0)
-        kelvin = 2732 - temperature;
-    else
-        kelvin = temperature + 2732;
+    // Convert from °C to K (temperature is signed: the old "2732 -
+    // temperature" for negative values turned -5 °C into +5 °C)
+    kelvin = temperature + 2732;
 
+    // kept for bmp_ps_get_temp(), it was never stored before
+    bmp_ps_temp = kelvin;
     return (kelvin);
 }
 

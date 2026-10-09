@@ -223,7 +223,7 @@ void PORT2_ISR(void)
         as_last_interrupt = 1;
     #endif
 
-    #ifdef CONFIG_MOD_ALTITUDE
+    #ifdef USE_PRESSURE_SENSOR
 	ps_store_last_interrupt();
     #endif
 

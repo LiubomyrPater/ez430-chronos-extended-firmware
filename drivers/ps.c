@@ -175,6 +175,26 @@ uint32_t ps_get_pa(void) {
 }
 
 // **********************************************************************
+// @fn          ps_get_temp
+// @brief       Temperature of the pressure sensor (measured together with
+//              each pressure value)
+// @param       none
+// @return      int16_t      temperature in 0.1 degC
+// **********************************************************************
+int16_t ps_get_temp(void) {
+	if (bmp_used) {
+#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
+		return (int16_t)bmp_ps_get_temp() - 2732;
+#endif
+	} else {
+#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
+		return (int16_t)vti_ps_get_temp() - 2732;
+#endif
+	}
+	return 0;
+}
+
+// **********************************************************************
 // @fn          ps_ok_get
 // @brief       Get ps_ok state
 // @param       none

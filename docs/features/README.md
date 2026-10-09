@@ -8,6 +8,7 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Time on flashing](time-on-flash.md) | `make radio-install` sets the computer's date and time |
 | [Backlight](backlight.md) | stays on until back on the clock screen; BL/STAR button fix |
 | [Altimeter](altimeter.md) | relative altimeter and air pressure (hPa / mmHg) |
+| [Air pressure and temperature](pressure.md) | PRESS: temperature and pressure (hPa/mmHg) only while open, ~1 KB smaller than ALTI; pressure driver built only when a module uses it |
 | [Daylight saving time](daylight-saving-time.md) | configurable switch hours, e.g. Ukraine 03:00 / 04:00 |
 | [Battery](battery.md) | percent and days from the voltage under load, two-level warning on the clock screen |
 | [Firmware version](firmware-version.md) | GIT shows the commit of the firmware, updated on every build |

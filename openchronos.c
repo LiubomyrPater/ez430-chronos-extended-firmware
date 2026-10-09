@@ -118,7 +118,7 @@ void handle_events(void)
     if (msg & SYS_MSG_RTC_MINUTE)
         boot_running();
 
-#ifdef CONFIG_MOD_ALTITUDE
+#ifdef USE_PRESSURE_SENSOR
     // Event from : "driver/pressure"
     if(ps_get_last_interrupt()) {
 		if (ps_handle_interrupt()) {
@@ -236,7 +236,13 @@ void init_application(void)
 
     // ---------------------------------------------------------------------
     // Init pressure sensor
+#ifdef USE_PRESSURE_SENSOR
     ps_init();
+#else
+    /* no driver: its I2C lines idle high as the driver leaves them */
+    PJOUT |= BIT2 | BIT3;
+    PJDIR |= BIT2 | BIT3;
+#endif
 
     /* drivers/battery */
     battery_init();
