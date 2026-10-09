@@ -13,7 +13,6 @@ While UP/DOWN change or scroll something on a screen, **▲ and ▼ are on**
 | STOP, stopped with laps | yes | scroll the laps, DOWN next (wraps around) |
 | STOP, stopped without laps | no | nothing |
 | BATT | yes | percent ↔ days |
-| ALARM | yes | DOWN next alarm, UP back |
 
 Other screens keep their own meaning of the arrows:
 

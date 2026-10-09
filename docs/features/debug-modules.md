@@ -12,7 +12,7 @@ the screen appears at the end of the menu (before SEt:dt). Added
 |---|---|---|---|
 | AXYZ | `acctest` | one accelerometer axis in mg, UP/DOWN switch X/Y/Z | BMA250 driver checked ([accelerometer.md](accelerometer.md)) |
 | BUZZ | `buzztest` | UP/DOWN play every note, line 1 octave and note | from the fork: find the loudest notes |
-| SEG | `segtest` | DOWN/UP step through the LCD symbols, number in line 1 | found kcal/km/mi for alarm 3 |
+| SEG | `segtest` | DOWN/UP step through the LCD symbols, number in line 1 | found kcal/km/mi for the alarm's Sunday |
 | CRASH | `crashtest` | # software BOR (like a brownout), long # watchdog password violation (PUC) | clock back at once with the time, BOOT on the 4th reset in a minute |
 | RLOG | `resetlog` | the last 8 resets: time, cause and day (e.g. `Wdt08`), DOWN older, long # clears | watchdog trial 2026-10-08 |
 | AWAKE | `awake` | page 1: CPU µs awake per second and wake-ups (quietest full minute); page 2: RTC second interrupts / second messages, page 3 "LA": wake-ups (last minute) | 48 µs/s, 459 µs/s with the altimeter; 2026-10-08: 141 µs/s, 60/60/61 — no second missed |
