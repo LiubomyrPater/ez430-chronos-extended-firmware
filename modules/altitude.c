@@ -67,7 +67,8 @@ static int32_t rel_cm;
 /* movement: change of the altitude within 10 s (6 values, every 2 s) */
 #define TREND_N     6
 #define TREND_HOLD  5   /* keep showing it for 10 s after it stopped */
-#define TREND_CM    200 /* moving: at least 2 m within 10 s (about a floor) */
+#define TREND_CM    100 /* moving: at least 1 m within 10 s (stairs with
+                       landings are often only ~1.5 m per 10 s) */
 static int32_t trend_hist[TREND_N];
 static uint8_t trend_count;         /* values in trend_hist */
 static uint8_t trend_pos;           /* next entry = the oldest one */

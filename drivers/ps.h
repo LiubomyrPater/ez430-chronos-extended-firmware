@@ -28,7 +28,7 @@
 
 /* the pressure sensor is set up and polled only when a module uses it;
    otherwise its driver is left out of the firmware */
-#if defined(CONFIG_MOD_ALTITUDE) || defined(CONFIG_MOD_PRESSURE) \
+#if defined(CONFIG_MOD_ALTITUDE) || defined(CONFIG_MOD_WEATHER) \
     || defined(CONFIG_MOD_BLOWTEST)
 #define USE_PRESSURE_SENSOR
 #endif

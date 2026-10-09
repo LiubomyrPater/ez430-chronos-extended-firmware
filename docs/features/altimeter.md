@@ -35,7 +35,8 @@ Display:
 
   Slow: one second on, one off. Fast: hardware blinking of the LCD
   (~2 Hz, no extra power). "Moving" = the altitude changed by at least
-  2 m within 10 s, for 4 s in a row so a door slam does not count;
+  1 m within 10 s (2 m until 2026-10-09: stairs with landings often
+  give only ~1.5 m per 10 s and were missed), for 4 s in a row so a door slam does not count;
   it is shown for 10 s more after it stopped. A new pressure value comes
   every 2 s (temperature, then pressure, each step handled on the next
   one-second wake-up).
@@ -64,7 +65,7 @@ hiking) needs no QNH. Over hours, weather changes still shift the reading
 
 ## Settings
 
-The movement indicator is built in; its threshold is `TREND_CM` (200 cm
+The movement indicator is built in; its threshold is `TREND_CM` (100 cm
 within 10 s) in `modules/altitude.c`.
 
 ## Battery
