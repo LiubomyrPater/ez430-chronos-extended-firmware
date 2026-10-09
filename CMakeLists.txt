@@ -81,6 +81,24 @@ set(source_files
     modules/githash.c
     modules/backlight.c
     modules/altitude.c
+    modules/sync.c
+
+    # SimpliciTI (TI's network stack, end device), used by the SYNC module;
+    # removed by the linker when SYNC is off
+    simpliciti/Components/bsp/bsp.c
+    simpliciti/Components/mrfi/mrfi.c
+    simpliciti/Components/nwk/nwk.c
+    simpliciti/Components/nwk/nwk_api.c
+    simpliciti/Components/nwk/nwk_frame.c
+    simpliciti/Components/nwk/nwk_globals.c
+    simpliciti/Components/nwk/nwk_QMgmt.c
+    simpliciti/Components/nwk_applications/nwk_freq.c
+    simpliciti/Components/nwk_applications/nwk_ioctl.c
+    simpliciti/Components/nwk_applications/nwk_join.c
+    simpliciti/Components/nwk_applications/nwk_link.c
+    simpliciti/Components/nwk_applications/nwk_mgmt.c
+    simpliciti/Components/nwk_applications/nwk_ping.c
+    simpliciti/Components/nwk_applications/nwk_security.c
 
     # debug modules (make config: Debug), compiled to nothing when off
     modules/acctest.c
@@ -94,6 +112,20 @@ set(source_files
 add_executable(${openchronos_binary_filename} ${source_files})
 target_include_directories(${openchronos_binary_filename} PRIVATE
     . ${CMAKE_CURRENT_BINARY_DIR})
+
+# SimpliciTI: 868 MHz band and the CC430 radio; the rest of the
+# configuration (end device, one link) is in
+# simpliciti/Applications/configuration/smpl_*config.h
+target_include_directories(${openchronos_binary_filename} PRIVATE
+    simpliciti
+    simpliciti/Components/bsp
+    simpliciti/Components/bsp/drivers
+    simpliciti/Components/bsp/boards/CC430EM
+    simpliciti/Components/mrfi
+    simpliciti/Components/nwk
+    simpliciti/Components/nwk_applications)
+target_compile_definitions(${openchronos_binary_filename} PRIVATE
+    MRFI_CC430 ISM_EU)
 target_link_libraries(${openchronos_binary_filename} m)
 
 # flash_time block of boot.c (time set when flashing) at the top of flash,

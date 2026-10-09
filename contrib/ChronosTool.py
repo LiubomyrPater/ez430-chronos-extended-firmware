@@ -445,34 +445,57 @@ class CBM:
         payload = bytearray( [0x00, nr_of_bursts&0xff, nr_of_bursts>>8] )
         return self.sendcmd( 0x47, payload )
 
-    def spl_sync( self, dt=[], celsius=0, meters=0 ):
-        self.spl_start()
-        input("Ready to sync. Set your watch in sync mode and press enter.")
-        time.sleep(2)
-        if not dt:
-            dt = datetime.datetime.now()
-        print("Syncing Time %s, Temp %s C, and altitude %s m)" % (str(dt), str(celsius), str(meters)))
-
+    def _sync_payload( self, celsius, meters ):
+        dt = datetime.datetime.now()
         payload = bytearray( 0x13 )
-        payload[0x00] = 0x03
-        payload[0x01] = dt.hour+0x80 #assume 24h
+        payload[0x00] = 0x03                # SYNC_AP_CMD_SET_WATCH
+        payload[0x01] = dt.hour+0x80        # 24 h
         payload[0x02] = dt.minute
         payload[0x03] = dt.second
         payload[0x04] = dt.year >> 8
         payload[0x05] = dt.year & 0xff
         payload[0x06] = dt.month
         payload[0x07] = dt.day
-        payload[0x08] = 0x06
-        payload[0x09] = 0x1e
-        payload[0x0a] = (celsius*10)>>8
+        # alarm, temperature and altitude: ignored by this firmware
+        payload[0x0a] = (celsius*10)>>8 & 0xff
         payload[0x0b] = (celsius*10)&0xff
-        payload[0x0c] = meters>>8
+        payload[0x0c] = meters>>8 & 0xff
         payload[0x0d] = meters&0xff
+        return payload
 
-        self.sendcmd( 0x31, payload ) #BM_SYNC_SendCommand
-        time.sleep( 2 )
+    def spl_sync( self, dt=[], celsius=0, meters=0 ):
+        """Set the watch time over SimpliciTI (SYNC entry on the watch).
+
+        BM_SPL_Start starts SimpliciTI on the access point, BM_SYNC_Start
+        switches it to sync mode (BM_SYNC_Start alone left it idle). Its
+        status byte does not tell whether the watch is linked (it said
+        "3" right away, 2026-10-08), so the command is queued again every
+        second with the current time until the watch confirms: after
+        setting the time it sends a status packet back, which shows up in
+        the access point's buffer (BM_SYNC_GetBufferStatus / ReadBuffer)."""
+        self.spl_start()
+        time.sleep( 0.2 )
+        self.sync_start()
+        print("Open SYNC on the watch (waiting up to 90 s)...")
+        for i in range( 90 ):
+            self.sendcmd( 0x31, self._sync_payload( celsius, meters ) ) #BM_SYNC_SendCommand
+            for j in range( 4 ):
+                time.sleep( 0.25 )
+                st = self.sync_getbufferstatus()
+                if st and st[0]:
+                    reply = self._sync_readbuffer().payload
+                    if opt.verbose:
+                        print( "watch replied:", reply.hex(), file=sys.stderr )
+                    if len( reply ) >= 8 and reply[0] == 0x03:
+                        print( "Watch time set: %04d-%02d-%02d %02d:%02d:%02d" % (
+                            ( reply[4] << 8 ) | reply[5], reply[6], reply[7],
+                            reply[1] & 0x7f, reply[2], reply[3] ) )
+                    else:
+                        print( "Watch replied:", reply.hex() )
+                    self.spl_stop()
+                    return
+        print("No answer from the watch.")
         self.spl_stop()
-        print("Synced!")
 
     def transmitburst( self, data ):
         self.wbsl_start()

@@ -22,3 +22,4 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Event reminders](event-reminders.md) | EVENT: birthdays and other events from a private text file, melody per event, snooze 1 h, heart on the clock |
 | [Silent mode](silent-mode.md) | long ✱ on the clock: sound off, blinking bell, alarms blink the backlight |
 | [Alarm](alarm.md) | one alarm on chosen week days; bell only on the clock screens; kept after a reset and radio flashing |
+| [Time sync over radio](radio-time-sync.md) | SYNC sets the time from the computer through the kit dongle (SimpliciTI); works, off by default (does not fit with EVENT) |

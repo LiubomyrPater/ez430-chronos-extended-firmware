@@ -160,14 +160,21 @@ void close_radio(void)
 __attribute__((interrupt(CC1101_VECTOR)))
 void radio_ISR(void)
 {
-    uint8_t rf1aivec = RF1AIV;
+    uint8_t rf1aivec;
 
-    // Forward to SimpliciTI interrupt service routine
-    /*if (is_rf()) {
+    // Forward to SimpliciTI interrupt service routine (modules/sync.c).
+    // Before reading RF1AIV here: reading it clears the pending flag, and
+    // MRFI_RadioIsr() reads it itself (it then saw nothing, so no frame
+    // was ever received and the link failed).
+#ifdef CONFIG_MOD_SYNC
+    extern uint8_t radio_simpliciti;
+    if (radio_simpliciti) {
         MRFI_RadioIsr();
-    } else {*/
-        if (rf1aivec == RF1AIV_NONE) { // RF1A interface interrupt (error etc.)
-            asm("   nop"); // break here
-        }
-    /*}*/
+        return;
+    }
+#endif
+    rf1aivec = RF1AIV;
+    if (rf1aivec == RF1AIV_NONE) { // RF1A interface interrupt (error etc.)
+        asm("   nop"); // break here
+    }
 }
