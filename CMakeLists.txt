@@ -186,16 +186,26 @@ else()
   )
 
 
-  # this will make config.py and make_modinit.py run when trying to compile
-  # and there is no config.h and modinit.c
+  # config.py runs when there is no config.h yet; never as a build rule
+  # for an existing one (CMake reruns a custom command whose command line
+  # changed, and that overwrote the user's config.h with defaults).
+  # make_modinit.py runs whenever config.h is newer than modinit.c (a
+  # changed config.h kept the old module list before).
+  if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/config.h)
+    add_custom_command(
+        OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/config.h
+        COMMAND
+          ${PYTHON_EXECUTABLE}
+          ${CMAKE_CURRENT_LIST_DIR}/tools/config.py
+         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+  endif()
   add_custom_command(
-      OUTPUT ${module_config_files}
-      COMMAND
-        ${PYTHON_EXECUTABLE}
-        ${CMAKE_CURRENT_LIST_DIR}/tools/config.py
+      OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/modinit.c
       COMMAND
         ${PYTHON_EXECUTABLE}
         ${CMAKE_CURRENT_LIST_DIR}/tools/make_modinit.py
+      DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/config.h
        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   )
 
