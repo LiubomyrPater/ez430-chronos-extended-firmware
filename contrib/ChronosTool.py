@@ -497,6 +497,48 @@ class CBM:
         print("No answer from the watch.")
         self.spl_stop()
 
+    def spl_range( self ):
+        """Range test with the RADIO > RANGE function of the watch.
+
+        BM_SPL_Start puts the access point into SimpliciTI data mode; its
+        stack answers the watch's pings by itself. After each ping the
+        watch sends a report [0x03, sequence, RSSI, percent]; the access
+        point keeps the last one (BM_GetData). Shown per report: what the
+        watch sees (RSSI of the dongle's answer, answered pings of the
+        last 10) and how many reports the dongle missed."""
+        self.spl_start()
+        print("Open RADIO > RANGE on the watch and press #. Ctrl+C stops.")
+        last_seq = None
+        last_time = time.time()
+        got = missed = 0
+        warned = False
+        try:
+            while True:
+                data = self.spl_getdata()
+                now = time.time()
+                if len( data ) >= 4 and data[0] == 0x03 and data[1] != last_seq:
+                    if last_seq is not None:
+                        missed += ( data[1] - last_seq - 1 ) & 0xff
+                    got += 1
+                    last_seq = data[1]
+                    last_time = now
+                    warned = False
+                    if data[2] == 0x80:
+                        rssi = "  no answer"
+                    else:
+                        rssi = "%4d dBm" % ( data[2] - 256 if data[2] > 127 else data[2] )
+                    print( "%s  #%3d  watch: %s, %3d %% answered   dongle: %d reports, %d missed" % (
+                        time.strftime( "%H:%M:%S" ), data[1], rssi, data[3], got, missed ) )
+                elif opt.verbose and len( data ) >= 4 and data[0] != 0x03:
+                    print( "data:", bytes( data ).hex(), file=sys.stderr )
+                if last_seq is not None and now - last_time > 3 and not warned:
+                    print( "%s  no report from the watch for 3 s" % time.strftime( "%H:%M:%S" ) )
+                    warned = True
+                time.sleep( 0.25 )
+        except KeyboardInterrupt:
+            print()
+        self.spl_stop()
+
     def transmitburst( self, data ):
         self.wbsl_start()
         time.sleep( 0.5 )
@@ -739,13 +781,14 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|sync|prg|accel [<arguments> ...]
+       %prog [options] rfbsl|sync|prg|accel|range [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
        %prog [options] sync [temperature] [altitude]
        prg   = rfbsl followed by sync
        %prog [options] prg <firmware file> [temperature] [altitude]
-       accel = read accelrometer data"""
+       accel = read accelrometer data
+       range = range test with RADIO > RANGE on the watch"""
 parser = OptionParser( usage=usage, version="%prog "+version )
 parser.add_option( "-d", "--device", dest="device", metavar="DEVICE",
         help="specify USB device of Base Module, will guess if ommited" )
@@ -817,6 +860,9 @@ elif command == "prg":
     bm = CBM( opt.device )
     bm.wbsl_download( file )
     bm.spl_sync(celsius=temp, meters=alt)
+elif command == "range":
+    bm = CBM( opt.device )
+    bm.spl_range()
 elif command == "accel":
         bm = CBM( opt.device )
         bm.spl_start()

@@ -83,9 +83,11 @@ set(source_files
     modules/altitude.c
     modules/weather.c
     modules/sync.c
+    modules/radio.c
+    drivers/rflink.c
 
-    # SimpliciTI (TI's network stack, end device), used by the SYNC module;
-    # removed by the linker when SYNC is off
+    # SimpliciTI (TI's network stack, end device), used by the SYNC and
+    # RADIO modules; removed by the linker when they are off
     simpliciti/Components/bsp/bsp.c
     simpliciti/Components/mrfi/mrfi.c
     simpliciti/Components/nwk/nwk.c

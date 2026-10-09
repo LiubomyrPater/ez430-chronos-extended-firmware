@@ -37,8 +37,7 @@
 #include "drivers/display.h"
 #include "drivers/rtca.h"
 #include "drivers/timer.h"
-#include "drivers/radio.h"
-#include "drivers/wdt.h"
+#include "drivers/rflink.h"
 
 #include "bsp.h"
 #include "mrfi.h"
@@ -50,15 +49,6 @@
 #define LINK_TRIES      30      /* seconds */
 #define IDLE_SEC        60      /* give up without a command */
 
-/* used by the SimpliciTI stack and the radio ISR */
-unsigned char simpliciti_data[SIMPLICITI_MAX_PAYLOAD_LENGTH];
-unsigned char simpliciti_ed_address[4] = {0x79, 0x56, 0x34, 0x12};
-unsigned char simpliciti_flag;
-uint8_t radio_simpliciti;           /* drivers/radio.c forwards the ISR */
-unsigned char rf_frequoffset;      /* radio frequency offset, 0 */
-extern uint8_t sInit_done;
-
-static linkID_t link_id;
 static uint8_t linked;
 static uint8_t done;
 static uint8_t idle;
@@ -67,33 +57,6 @@ static void show(const char *l1, const char *l2)
 {
     display_chars(0, LCD_SEG_L1_3_0, l1, SEG_SET);
     display_chars(0, LCD_SEG_L2_4_0, l2, SEG_SET);
-}
-
-static uint8_t link(void)
-{
-    addr_t addr;
-    uint8_t i, pwr, phase = 0;
-
-    BSP_InitBoard();
-    for (i = 0; i < NET_ADDR_SIZE; i++)
-        addr.addr[i] = simpliciti_ed_address[i];
-    SMPL_Ioctl(IOCTL_OBJ_ADDR, IOCTL_ACT_SET, &addr);
-
-    for (i = 0; i < LINK_TRIES; i++) {
-        if (phase == 0) {
-            if (SMPL_Init(0) == SMPL_SUCCESS) {
-                phase = 1;
-                pwr = IOCTL_LEVEL_2;
-                SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_SETPWR, &pwr);
-            }
-        } else if (SMPL_Link(&link_id) == SMPL_SUCCESS) {
-            return 1;
-        }
-        NWK_DELAY(1000);
-        wdt_poll();
-    }
-    sInit_done = 0;
-    return 0;
 }
 
 /* SET_WATCH: [1] hour (bit 7: 24 h), [2] min, [3] sec, [4..5] year,
@@ -130,7 +93,7 @@ static void set_watch(void)
     d[7] = rtca_time.day;
     memset(d + 8, 0, BM_SYNC_DATA_LENGTH - 8);
     NWK_DELAY(10);
-    SMPL_SendOpt(link_id, d, BM_SYNC_DATA_LENGTH, SMPL_TXOPTION_NONE);
+    SMPL_SendOpt(rflink_id, d, BM_SYNC_DATA_LENGTH, SMPL_TXOPTION_NONE);
 }
 
 static void radio_off(void);
@@ -142,10 +105,10 @@ static void poll(enum sys_message msg)
     if (done)
         return;
     SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_AWAKE, 0);
-    SMPL_SendOpt(link_id, r2r, 2, SMPL_TXOPTION_NONE);
+    SMPL_SendOpt(rflink_id, r2r, 2, SMPL_TXOPTION_NONE);
     SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_RXON, 0);
     NWK_DELAY(10);
-    while (SMPL_Receive(link_id, simpliciti_data, &len) == SMPL_SUCCESS) {
+    while (SMPL_Receive(rflink_id, simpliciti_data, &len) == SMPL_SUCCESS) {
         if (!len)
             continue;
         idle = 0;
@@ -172,23 +135,12 @@ static void radio_off(void)
 {
     /* only once per session. The listeners stay registered until SYNC is
        left: radio_off() also runs inside poll() (the message bus copes
-       with that since then, but this keeps it simple).
-       close_radio() is not used: after the stack's sleep (SXOFF) its
-       radio_reset() hangs (watchdog reset after DONE). Instead the stack
-       wakes the radio its own way, then it is powered down as at boot. */
+       with that since then, but this keeps it simple). */
     if (!radio_simpliciti)
         return;
     timer0_destroy_prog_timer();
-    SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_AWAKE, 0);
-    RF1AIE = 0;
-    RF1AIFG = 0;
     linked = 0;
-    sInit_done = 0;
-    radio_simpliciti = 0;
-    radio_powerdown();
-    /* the stack's delay used Timer1, give it back to the buzzer */
-    TA1CTL = TACLR | TASSEL__SMCLK | MC__STOP;
-    TA1CCTL0 = OUTMOD_4;
+    rflink_close();
 }
 
 static void sync_activate(void)
@@ -200,10 +152,8 @@ static void sync_activate(void)
     display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
     display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
 
-    radio_simpliciti = 1;
-    linked = link();
+    linked = rflink_open(LINK_TRIES);
     if (!linked) {
-        radio_off();
         show("LINK", " FAIL");
         return;
     }

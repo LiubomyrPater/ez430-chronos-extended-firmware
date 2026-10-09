@@ -40,6 +40,7 @@
 
 // driver
 #include "rf1a.h"
+#include "rflink.h"
 
 // *************************************************************************************************
 // Extern section
@@ -162,12 +163,11 @@ void radio_ISR(void)
 {
     uint8_t rf1aivec;
 
-    // Forward to SimpliciTI interrupt service routine (modules/sync.c).
+    // Forward to SimpliciTI interrupt service routine (drivers/rflink.c).
     // Before reading RF1AIV here: reading it clears the pending flag, and
     // MRFI_RadioIsr() reads it itself (it then saw nothing, so no frame
     // was ever received and the link failed).
-#ifdef CONFIG_MOD_SYNC
-    extern uint8_t radio_simpliciti;
+#ifdef USE_SIMPLICITI
     if (radio_simpliciti) {
         MRFI_RadioIsr();
         return;
