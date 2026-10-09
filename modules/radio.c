@@ -37,6 +37,9 @@
    computer shows what the watch sees and how many reports it missed.
    # while running: count the percentage anew. */
 
+#include "config.h"
+#ifdef CONFIG_MOD_RADIO
+
 #include "messagebus.h"
 #include "menu.h"
 
@@ -259,3 +262,5 @@ void mod_radio_init(void)
                                  &radio_activate, &radio_deactivate),
                   LCD_ICON_BEEPER1, 3);
 }
+
+#endif /* CONFIG_MOD_RADIO */

@@ -1,6 +1,7 @@
 # Radio menu and range test (RADIO > RANGE)
 
-Since 2026-10-09, checked on the watch. The menu entry **RADIO** holds a
+Since 2026-10-09, checked on the watch; off by default and not in the
+user's firmware (`make config`, RADIO). The menu entry **RADIO** holds a
 list of radio functions over SimpliciTI to the kit's USB dongle with its
 stock firmware; the first one is the range test **RANGE**.
 

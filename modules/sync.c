@@ -31,6 +31,9 @@
 
 #include <string.h>
 
+#include "config.h"
+#ifdef CONFIG_MOD_SYNC
+
 #include "messagebus.h"
 #include "menu.h"
 
@@ -181,3 +184,5 @@ void mod_sync_init(void)
                                  &sync_activate, &sync_deactivate),
                   LCD_ICON_BEEPER1, 3);
 }
+
+#endif /* CONFIG_MOD_SYNC */
