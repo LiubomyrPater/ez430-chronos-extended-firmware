@@ -125,10 +125,25 @@ static void cal_save(void)
     __enable_interrupt();
 }
 
+/* a / b rounded to the nearest, the same way for both signs (C division
+   cuts towards zero and >> towards minus: both made the values
+   asymmetric, positive ones up to ~0.7 mm/m smaller than the negative
+   ones, found 2026-10-15) */
+static int32_t div_round(int32_t a, int32_t b)
+{
+    return (a < 0 ? a - b / 2 : a + b / 2) / b;
+}
+
+/* low pass step: acc moves 1/2^sh of the way to target, rounded */
+static int32_t lp(int32_t acc, int32_t target, uint8_t sh)
+{
+    return acc + div_round(target - acc, (int32_t)1 << sh);
+}
+
 /* tilt in mm/m of axis i, small angle: 1000 * a / g */
 static int16_t tilt(uint8_t i, int16_t z)
 {
-    int32_t t = (int32_t)(f[i] - offset[i]) * 1000 / z;
+    int32_t t = div_round((int32_t)(f[i] - offset[i]) * 1000, z);
 
     if (t > 999)
         t = 999;
@@ -240,7 +255,7 @@ static void level_sample(enum sys_message msg)
     for (i = 0; i < 3; i++) {
         int32_t d;
 
-        accf[i] += (((int32_t)v[i] << 10) - accf[i]) >> SHIFT_FAST;
+        accf[i] = lp(accf[i], (int32_t)v[i] << 10, SHIFT_FAST);
         d = accf[i] - acc[i];
         if (d > SNAP || d < -SNAP)
             moved = 1;
@@ -257,8 +272,8 @@ static void level_sample(enum sys_message msg)
         calm = 0;
     }
     for (i = 0; i < 3; i++) {
-        acc[i] += (((int32_t)v[i] << 10) - acc[i]) >> shift;
-        f[i] = acc[i] >> 6;
+        acc[i] = lp(acc[i], (int32_t)v[i] << 10, shift);
+        f[i] = div_round(acc[i], 64);
     }
 
     if (state == CAL1 || state == CAL2) {
@@ -273,16 +288,16 @@ static void level_sample(enum sys_message msg)
         }
         display_chars(0, LCD_SEG_L2_3_0, NULL, BLINK_OFF);
 
-        sum[0] /= AVERAGE;
-        sum[1] /= AVERAGE;
+        sum[0] = div_round(sum[0], AVERAGE);
+        sum[1] = div_round(sum[1], AVERAGE);
         if (state == CAL1) {
             cal1[0] = sum[0];
             cal1[1] = sum[1];
             state = CAL1_DONE;
         } else {
             /* reading = offset + tilt, turned: offset - tilt */
-            offset[0] = (cal1[0] + sum[0]) / 2;
-            offset[1] = (cal1[1] + sum[1]) / 2;
+            offset[0] = div_round(cal1[0] + sum[0], 2);
+            offset[1] = div_round(cal1[1] + sum[1], 2);
             cal_save();
             state = MEASURE;
             level_beeped = 1;   /* no second beep right away */

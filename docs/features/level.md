@@ -44,6 +44,13 @@ Why the surface tilt does not matter: the first reading is offset + tilt,
 the turned one offset − tilt; their mean is the offset of the sensor alone.
 After calibration the watch shows the real tilt of the surface it lies on.
 
+Tips: the turn should be exactly 180° (put the watch against a ruler or
+an edge and turn it along it): on a surface tilted by 20 mm/m a turn of
+175° leaves ~1.7 mm/m in the zero. A nearly level surface and a watch
+that has cooled down off the wrist help too. To check the zero: measure
+A, turn by 180° on the same spot, measure B; (A + B) / 2 is the error
+left in the zero.
+
 The offset is stored in info flash segment D (0x1800: magic `LV`, X and Y
 offset) and survives reset and flashing over radio. ✱ during calibration
 cancels it, the old offset stays.
@@ -57,6 +64,10 @@ cancels it, the old offset stays.
   Since then the sensor runs at 31 Hz: more noise spreads the readings
   over neighbouring counts and the 8 s average finds the value between
   them (dithering).
+- Rounding: the integer maths rounded towards zero (division) and
+  towards minus (shifts), which made positive values up to ~0.7 mm/m
+  smaller than negative ones at the same tilt. Since 2026-10-15 every
+  step rounds to the nearest the same way for both signs.
 
 - 1 count of the sensor (±2 g, 10 bit) = 3.9 mm/m; averaging and the
   sensor noise bring the resolution to about 1 mm/m.
