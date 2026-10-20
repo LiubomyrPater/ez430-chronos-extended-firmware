@@ -79,10 +79,16 @@ void backlight_off(void)
 	P2DIR &= ~PORTS_BTN_BL_PIN;
 }
 
+/* The BL button itself powers the backlight while it is held (hardware;
+   seen while the firmware was busy linking a radio session). On the
+   clock screen that is all: light only while held, nothing carried into
+   the menu. Elsewhere the firmware keeps it on by driving the pin. */
 static void backlight_button(enum sys_message msg)
 {
 	backlight_idle_sec = 0;
 
+	if (!backlight_keep_on())
+		return;
 	if (backlight_sec == 0 && ports_button_pressed_peek(PORTS_BTN_BL_PIN, 0)) {
 		sys_messagebus_register(&backlight_timer, SYS_MSG_RTC_SECOND);
 		P2OUT |= PORTS_BTN_BL_PIN;
