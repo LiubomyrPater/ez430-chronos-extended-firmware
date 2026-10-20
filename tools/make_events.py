@@ -189,7 +189,7 @@ def main():
     lines.append("#define EVENT_TABLE_ID 0x%04x" % (zlib.crc32(table.encode()) & 0xffff))
     lines.append("")
     lines.append("/* sorted by month, day, time; year 0: every year */")
-    lines.append("static const struct event events[%d] = {" % max(len(events), 1))
+    lines.append("static const struct event event_table[%d] = {" % max(len(events), 1))
     for mon, day, hh, mm, year, text, melody in events:
         lines.append('    {%2d, %2d, %4d, %2d, %2d, "%s", %d},'
                      % (day, mon, year, hh, mm, text, melody))

@@ -60,6 +60,7 @@ import sys
 import os
 import serial
 import time
+import zlib
 import datetime
 
 ###################################################################################################
@@ -463,80 +464,107 @@ class CBM:
         payload[0x0d] = meters&0xff
         return payload
 
-    def spl_sync( self, dt=[], celsius=0, meters=0 ):
-        """Set the watch time over SimpliciTI (SYNC entry on the watch).
-
-        BM_SPL_Start starts SimpliciTI on the access point, BM_SYNC_Start
-        switches it to sync mode (BM_SYNC_Start alone left it idle). Its
-        status byte does not tell whether the watch is linked (it said
-        "3" right away, 2026-10-08), so the command is queued again every
-        second with the current time until the watch confirms: after
-        setting the time it sends a status packet back, which shows up in
-        the access point's buffer (BM_SYNC_GetBufferStatus / ReadBuffer)."""
-        self.spl_start()
-        time.sleep( 0.2 )
-        self.sync_start()
-        print("Open SYNC on the watch (waiting up to 90 s)...")
-        for i in range( 90 ):
-            self.sendcmd( 0x31, self._sync_payload( celsius, meters ) ) #BM_SYNC_SendCommand
-            for j in range( 4 ):
-                time.sleep( 0.25 )
+    def _sync_ack( self, payload, accept, tries, poll=0.1 ):
+        """Queue a sync command again every second until the watch's reply
+        in the access point's buffer passes accept(reply)."""
+        for i in range( tries ):
+            self.sendcmd( 0x31, payload ) #BM_SYNC_SendCommand
+            for j in range( int( 1 / poll ) ):
+                time.sleep( poll )
                 st = self.sync_getbufferstatus()
                 if st and st[0]:
                     reply = self._sync_readbuffer().payload
                     if opt.verbose:
                         print( "watch replied:", reply.hex(), file=sys.stderr )
-                    if len( reply ) >= 8 and reply[0] == 0x03:
-                        print( "Watch time set: %04d-%02d-%02d %02d:%02d:%02d" % (
-                            ( reply[4] << 8 ) | reply[5], reply[6], reply[7],
-                            reply[1] & 0x7f, reply[2], reply[3] ) )
-                    else:
-                        print( "Watch replied:", reply.hex() )
+                    if accept( reply ):
+                        return reply
+        return None
+
+    def _event_payloads( self, path ):
+        """The events file as EV_ITEM commands, parsed like the build does
+        (tools/make_events.py), and the list id for EV_COMMIT."""
+        root = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), ".." )
+        sys.path.insert( 0, os.path.join( root, "tools" ) )
+        import make_events
+        melodies = sorted( f[:-6] for f in os.listdir( os.path.join( root, "melodies" ) )
+                           if f.endswith( ".rtttl" ) )
+        events = make_events.parse_events( path, melodies )
+        if len( events ) > 36:
+            raise ValueError( "%s: more than 36 events for the radio" % path )
+        items = []
+        for i, ( mon, day, hh, mm, year, text, melody ) in enumerate( events ):
+            p = bytearray( 0x13 )
+            p[0], p[1], p[2], p[3] = 0x10, i, day, mon      # EV_ITEM
+            p[4], p[5], p[6], p[7] = year >> 8, year & 0xff, hh, mm
+            p[8:8 + len( text )] = text.encode()
+            p[13] = melody
+            items.append( p )
+        list_id = zlib.crc32( b"".join( bytes( p[2:14] ) for p in items ) ) & 0xffff
+        return items, list_id
+
+    def _sync_end( self ):
+        """END (0x12): the watch ends the session, radio off; after an
+        error, so it does not wait for the time until its timeout."""
+        c = bytearray( 0x13 )
+        c[0] = 0x12
+        if self._sync_ack( c, lambda r: len( r ) >= 5 and r[0] == 0x03
+                           and r[1] == 0x7e and r[2] == 0x12, 5 ) is None:
+            print( "The watch did not confirm END." )
+
+    def spl_sync( self, dt=[], celsius=0, meters=0, events=None ):
+        """Set the watch time over SimpliciTI (SYNC entry on the watch),
+        before that optionally send the event list for EVENT.
+
+        BM_SPL_Start starts SimpliciTI on the access point, BM_SYNC_Start
+        switches it to sync mode (BM_SYNC_Start alone left it idle). Its
+        status byte does not tell whether the watch is linked (it said
+        "3" right away, 2026-10-08), so each command is queued again every
+        second until the watch confirms it with a status packet, which
+        shows up in the access point's buffer (BM_SYNC_GetBufferStatus /
+        ReadBuffer). The time goes last: setting it ends SYNC."""
+        items = None
+        if events:
+            items, list_id = self._event_payloads( events )
+            print( "%d events from %s" % ( len( items ), events ) )
+        self.spl_start()
+        time.sleep( 0.2 )
+        self.sync_start()
+        print("Open SYNC on the watch (waiting up to 90 s)...")
+        wait = 90
+        if items is not None:
+            for p in items:
+                i = p[1]
+                ok = self._sync_ack( p, lambda r: len( r ) >= 5 and r[0] == 0x03
+                                     and r[1] == 0x7e and r[2] == 0x10 and r[3] == i,
+                                     wait )
+                if ok is None or ok[4]:
+                    print( "Event %d not accepted by the watch." % ( i + 1 ) )
+                    if ok is not None or i:
+                        self._sync_end()
                     self.spl_stop()
                     return
-        print("No answer from the watch.")
-        self.spl_stop()
-
-    def spl_range( self ):
-        """Range test with the RADIO > RANGE function of the watch.
-
-        BM_SPL_Start puts the access point into SimpliciTI data mode; its
-        stack answers the watch's pings by itself. After each ping the
-        watch sends a report [0x03, sequence, RSSI, percent]; the access
-        point keeps the last one (BM_GetData). Shown per report: what the
-        watch sees (RSSI of the dongle's answer, answered pings of the
-        last 10) and how many reports the dongle missed."""
-        self.spl_start()
-        print("Open RADIO > RANGE on the watch and press #. Ctrl+C stops.")
-        last_seq = None
-        last_time = time.time()
-        got = missed = 0
-        warned = False
-        try:
-            while True:
-                data = self.spl_getdata()
-                now = time.time()
-                if len( data ) >= 4 and data[0] == 0x03 and data[1] != last_seq:
-                    if last_seq is not None:
-                        missed += ( data[1] - last_seq - 1 ) & 0xff
-                    got += 1
-                    last_seq = data[1]
-                    last_time = now
-                    warned = False
-                    if data[2] == 0x80:
-                        rssi = "  no answer"
-                    else:
-                        rssi = "%4d dBm" % ( data[2] - 256 if data[2] > 127 else data[2] )
-                    print( "%s  #%3d  watch: %s, %3d %% answered   dongle: %d reports, %d missed" % (
-                        time.strftime( "%H:%M:%S" ), data[1], rssi, data[3], got, missed ) )
-                elif opt.verbose and len( data ) >= 4 and data[0] != 0x03:
-                    print( "data:", bytes( data ).hex(), file=sys.stderr )
-                if last_seq is not None and now - last_time > 3 and not warned:
-                    print( "%s  no report from the watch for 3 s" % time.strftime( "%H:%M:%S" ) )
-                    warned = True
-                time.sleep( 0.25 )
-        except KeyboardInterrupt:
-            print()
+                print( "  event %d/%d" % ( i + 1, len( items ) ) )
+                wait = 10
+            c = bytearray( 0x13 )
+            c[0], c[1], c[2], c[3] = 0x11, len( items ), list_id >> 8, list_id & 0xff
+            ok = self._sync_ack( c, lambda r: len( r ) >= 5 and r[0] == 0x03
+                                 and r[1] == 0x7e and r[2] == 0x11, wait )
+            if ok is None or ok[4]:
+                print( "The watch did not store the event list." )
+                self._sync_end()
+                self.spl_stop()
+                return
+            print( "Event list stored (%d events)." % len( items ) )
+            wait = 10
+        reply = self._sync_ack( self._sync_payload( celsius, meters ),
+                                lambda r: len( r ) >= 8 and r[0] == 0x03 and r[1] & 0x80,
+                                wait, poll=0.25 )
+        if reply is None:
+            print("No answer from the watch.")
+        else:
+            print( "Watch time set: %04d-%02d-%02d %02d:%02d:%02d" % (
+                ( reply[4] << 8 ) | reply[5], reply[6], reply[7],
+                reply[1] & 0x7f, reply[2], reply[3] ) )
         self.spl_stop()
 
     def transmitburst( self, data ):
@@ -881,7 +909,7 @@ usage = """
        %prog [options] rfbsl|sync|prg|accel|wrange|range|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
-       %prog [options] sync [temperature] [altitude]
+       %prog [options] sync [events.txt]
        prg   = rfbsl followed by sync
        %prog [options] prg <firmware file> [temperature] [altitude]
        accel = read accelrometer data
@@ -936,14 +964,21 @@ if command == "rfbsl":
     bm = CBM( opt.device )
     bm.wbsl_download( file )
 elif command == "sync":
-    bm = CBM( opt.device )
+    events = None
     temp = 0
     alt = 0
-    if len(args) >= 2 and args[1].isdigit():
-        temp = int(args[1])
-    if len(args) == 3  and args[2].isdigit():
-        alt = int(args[2])
-    bm.spl_sync(celsius=temp, meters=alt)
+    if len(args) >= 2 and not args[1].isdigit():
+        events = args[1]
+        if not os.path.isfile( events ):
+            print("ERROR: cannot open", events, file=sys.stderr)
+            sys.exit( 7 )
+    else:
+        if len(args) >= 2:
+            temp = int(args[1])
+        if len(args) == 3 and args[2].isdigit():
+            alt = int(args[2])
+    bm = CBM( opt.device )
+    bm.spl_sync(celsius=temp, meters=alt, events=events)
 elif command == "prg":
     if len( args ) < 2:
             print("ERROR: prg requires file name as argument", file=sys.stderr)

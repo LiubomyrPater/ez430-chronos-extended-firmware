@@ -20,9 +20,12 @@
 **/
 
 /* Events come from a text file, turned into events_table.h at build time
-   by tools/make_events.py. Nothing is written to flash except the "done"
-   marks of today (info segment B), so a yearly event comes back next year
-   by itself.
+   by tools/make_events.py. With SYNC the computer can also send a new list
+   over radio (ChronosTool.py sync events.txt): it is kept in a flash
+   segment of its own and used instead of the built-in one, until a
+   firmware with a different built-in list is flashed. Otherwise only the
+   "done" marks of today are written (info segment B), so a yearly event
+   comes back next year by itself.
 
    Every minute: an event of today at this time (or snoozed to it) that is
    not done rings; CONFIG_MOD_EVENT_ADVANCE days before, at its time, a
@@ -39,15 +42,35 @@
 #include "drivers/rtca.h"
 #include "drivers/buzzer.h"
 
-struct event {
-    uint8_t day, mon;
-    uint16_t year;              /* 0: every year */
-    uint8_t hh, mm;
-    char text[6];
-    uint8_t melody;             /* index in event_melodies, 0: alarm beep */
-};
+#include "event.h"
 
 #include "events_table.h"
+
+#ifdef CONFIG_MOD_SYNC
+/* list received over radio (modules/sync.c): one main flash segment */
+#define RADIO_MAX   36
+#define STORE_MAGIC 0x4552      /* "ER" */
+struct event_store {
+    uint16_t magic;
+    uint16_t built_id;          /* EVENT_TABLE_ID when it was received */
+    uint16_t id;                /* of this list, for the done marks */
+    uint8_t count;
+    uint8_t pad;
+    struct event ev[RADIO_MAX];
+};
+_Static_assert(sizeof(struct event_store) == 512, "one flash segment");
+static const struct event_store ev_store __attribute__((aligned(512))) = {
+    0xFFFF
+};
+#define EV_MAX      (EVENT_COUNT > RADIO_MAX ? EVENT_COUNT : RADIO_MAX)
+#else
+#define EV_MAX      EVENT_COUNT
+#endif
+
+/* the list in use: built-in or received */
+static const struct event *events = event_table;
+static uint8_t ev_count = EVENT_COUNT;
+static uint16_t table_id = EVENT_TABLE_ID;
 
 #ifndef CONFIG_MOD_EVENT_ADVANCE
 #define CONFIG_MOD_EVENT_ADVANCE 0
@@ -59,7 +82,7 @@ struct event {
 #define NO_SNOOZE   0xFFFF
 #define NONE        0xFF
 #define PAST        0xFFFF
-#define DONE_BYTES  ((EVENT_COUNT + 7) / 8 + 1)
+#define DONE_BYTES  ((EV_MAX + 7) / 8 + 1)
 
 /* "done" marks of today in info flash segment B (C: alarms, D: level) */
 #define SAVE_ADDR   ((volatile uint16_t *)0x1900)
@@ -81,7 +104,7 @@ static uint8_t heart;
 
 static uint16_t today;          /* day number of done[] and snooze[] */
 static uint8_t done[DONE_BYTES];
-static uint16_t snooze[EVENT_COUNT ? EVENT_COUNT : 1];  /* minute of day */
+static uint16_t snooze[EV_MAX ? EV_MAX : 1];    /* minute of day */
 
 static note beep[4] = {0x3234, 0x1900, 0x3234, 0x000F};    /* as alarms */
 static note adv_beep[2] = {0x1931, 0x000F};
@@ -136,7 +159,7 @@ static void done_save(void)
     FCTL1 = FWKEY | ERASE;
     *p = 0;                         /* dummy write erases the segment */
     FCTL1 = FWKEY | WRT;
-    p[1] = EVENT_TABLE_ID;
+    p[1] = table_id;
     p[2] = today;
     for (i = 0; i < DONE_BYTES; i++)
         SAVE_DONE[i] = done[i];
@@ -173,10 +196,10 @@ static void check_day(void)
     if (n == today)
         return;
     today = n;
-    for (i = 0; i < EVENT_COUNT; i++)
+    for (i = 0; i < ev_count; i++)
         snooze[i] = NO_SNOOZE;
     memset(done, 0, sizeof(done));
-    if (SAVE_ADDR[0] == SAVE_MAGIC && SAVE_ADDR[1] == EVENT_TABLE_ID
+    if (SAVE_ADDR[0] == SAVE_MAGIC && SAVE_ADDR[1] == table_id
         && SAVE_ADDR[2] == today) {
         for (i = 0; i < DONE_BYTES; i++)
             done[i] = SAVE_DONE[i];
@@ -189,7 +212,7 @@ static uint8_t heart_state(void)
     uint8_t i, h = 0;
     uint16_t d;
 
-    for (i = 0; i < EVENT_COUNT; i++) {
+    for (i = 0; i < ev_count; i++) {
         d = ev_days(i);
         if (d == 0 && !is_done(i))
             return 1;
@@ -237,7 +260,7 @@ static uint8_t step(uint8_t from, uint8_t fwd)
     uint32_t k, kb = 0, kw = 0;
     uint8_t i, best = NONE, wrap = NONE;
 
-    for (i = 0; i < EVENT_COUNT; i++) {
+    for (i = 0; i < ev_count; i++) {
         k = ev_key(i);
         if (k == 0xFFFFFFFF)
             continue;
@@ -411,7 +434,7 @@ static void event_tick(enum sys_message msg)
         show_list_heart();
 
     now = rtca_time.hour * 60 + rtca_time.min;
-    for (i = 0; i < EVENT_COUNT; i++) {
+    for (i = 0; i < ev_count; i++) {
         d = ev_days(i);
         at = events[i].hh == rtca_time.hour && events[i].mm == rtca_time.min;
         if (d == 0 && !is_done(i) && (at || snooze[i] == now)) {
@@ -532,8 +555,77 @@ static void event_deactivate(void)
     menu_arrows(0);
 }
 
+#ifdef CONFIG_MOD_SYNC
+/* the stored list, read through a pointer the compiler cannot follow:
+   ev_store is const with a known initializer */
+static const struct event_store *store(void)
+{
+    const struct event_store *p = &ev_store;
+
+    __asm__("" : "+r"(p));
+    return p;
+}
+
+/* use the received list if there is one for this firmware */
+static void load_list(void)
+{
+    const struct event_store *st = store();
+
+    events = event_table;
+    ev_count = EVENT_COUNT;
+    table_id = EVENT_TABLE_ID;
+    if (st->magic == STORE_MAGIC && st->built_id == EVENT_TABLE_ID
+        && st->count <= RADIO_MAX) {
+        events = st->ev;
+        ev_count = st->count;
+        table_id = st->id;
+    }
+}
+
+/* store a list received over radio (count 0: back to the built-in list)
+   and start using it */
+void event_store_list(const struct event *ev, uint8_t count, uint16_t id)
+{
+    volatile uint16_t *dst = (volatile uint16_t *)store();
+    const uint16_t *src = (const uint16_t *)ev;
+    uint16_t i, words = (count * sizeof(struct event)) / 2;
+
+    if (count > RADIO_MAX)
+        return;
+    if (ring != NONE)
+        ring_end(1, 0);
+    pending = NONE;
+    cur = NONE;
+
+    __disable_interrupt();
+    FCTL3 = FWKEY;
+    FCTL1 = FWKEY | ERASE;
+    *dst = 0;                       /* dummy write erases the segment */
+    if (count) {
+        FCTL1 = FWKEY | WRT;
+        dst[1] = EVENT_TABLE_ID;
+        dst[2] = id;
+        dst[3] = count;
+        for (i = 0; i < words; i++)
+            dst[4 + i] = src[i];
+        dst[0] = STORE_MAGIC;       /* last: valid only when complete */
+    }
+    FCTL1 = FWKEY;
+    FCTL3 = FWKEY | LOCK;
+    __enable_interrupt();
+
+    load_list();
+    today = 0;                      /* done marks and snoozes anew */
+    check_day();
+    update_heart();
+}
+#endif
+
 void mod_event_init(void)
 {
+#ifdef CONFIG_MOD_SYNC
+    load_list();
+#endif
     check_day();
     heart = heart_state();
     clock_icons_changed();

@@ -89,3 +89,7 @@ after each note so repeated notes stay apart.
 - The debug option "Show runloop indicator" uses the heart as well; do
   not switch both on.
 - Flash: about 3.4 KB with three melodies and 10 events.
+- With SYNC the list can also be replaced over radio without flashing
+  (`ChronosTool.py sync events.txt`, up to 36 events), see
+  [radio-time-sync.md](radio-time-sync.md#event-list-over-radio-since-2026-10-18).
+  It costs one 512 byte flash segment and ~0.7 KB of code.
