@@ -1,31 +1,37 @@
 # Time sync over radio (SYNC)
 
 Set the watch time from the computer at any moment, without flashing:
-open SYNC on the watch, run a command on the computer. Works since
+RADIO > SYNC on the watch, a command on the computer. Works since
 2026-10-10 with the kit's USB dongle and its stock TI firmware.
 
-Status: works, off by default (`make config`, SYNC). Since 2026-10-20 it
-also sends the event list (checked on the watch); SYNC with EVENT, RLOG
-and the user's other modules fills 98.5 % of the flash (SimpliciTI takes
-about 7.7 KB). The time is set on every radio flashing anyway
-([time-on-flash.md](time-on-flash.md)),
-and since [boot-after-reset.md](boot-after-reset.md) it survives resets.
+Status: works, off by default. Since 2026-10-20 it is a function of the
+RADIO list ([radio-range-test.md](radio-range-test.md)), for now only in
+the SimpliciTI set (`make config`: RADIO, "Over TI's SimpliciTI",
+RADIO_SYNC); over the radio flashing protocol it follows. It also sends
+the event list (checked on the watch). SimpliciTI takes about 7.7 KB;
+SYNC alone with EVENT, RLOG and the user's other modules fills 99.6 % of
+the flash. The time is set on every radio flashing anyway
+([time-on-flash.md](time-on-flash.md)), and since
+[boot-after-reset.md](boot-after-reset.md) it survives resets.
 
 ## Usage
 
-1. On the computer: `python3 contrib/ChronosTool.py sync` (the dongle's
-   serial port needs access rights, as for `make radio-install`).
-2. On the watch: open SYNC. Line 2 shows `LInK` while it links to the
-   dongle (up to 30 s), then `WAIt`, then `donE` with the new time set.
-   The script prints `Watch time set: …`, the time the watch confirmed.
+1. On the computer: `python3 contrib/ChronosTool.py sync [events.txt]`
+   (the dongle's serial port needs access rights, as for
+   `make radio-install`).
+2. On the watch: RADIO, SYNC in line 2, **#**. Line 1 shows `LINK` while
+   it links to the dongle (up to 30 s), then `WAIT`, then `DONE` in line
+   2 with the new time set. The script prints `Watch time set: …`, the
+   time the watch confirmed.
 3. ✱ goes back to the clock (any time).
 
-Messages: `LInK FAIL` no link to the dongle within 30 s (script not
-running, dongle not plugged in); `CMd FAIL` linked, but no command within
+Messages: `FAIL` (line 1) no link to the dongle within 30 s (script not
+running, dongle not plugged in); `CMD FAIL` linked, but no command within
 60 s. The broadcast arcs blink while the radio is on.
 
-The radio is on only from opening SYNC until `donE` (or until SYNC is
-left); afterwards it is powered down as at boot.
+The radio is on only from # until `DONE` (or until ✱); afterwards it is
+powered down as at boot, the arcs stop blinking and # starts a new
+session.
 
 ## Event list over radio (since 2026-10-18)
 
@@ -53,7 +59,7 @@ instead of 0.5 s once commands come:
 | 0x11 EV_COMMIT | [1] count, [2..3] list id (CRC); every item 0..count-1 must have come; count 0: back to the built-in list |
 | 0x12 END | the session is over without the time: the script sends it after an error, so the watch does not wait for its timeout |
 
-After `DONE`, `END`, `LINK FAIL` or `CMD FAIL` the radio is off, the arcs
+After `DONE`, `END`, `FAIL` or `CMD FAIL` the radio is off, the arcs
 stop blinking and **#** starts a new session. A resent EV_COMMIT (the
 script missed the confirmation) is confirmed again without writing; at
 first it was answered "items missing", the script stopped before the
@@ -62,11 +68,12 @@ time and the watch kept waiting (found on the first try, 2026-10-20).
 ## How it works
 
 - TI's SimpliciTI stack (`simpliciti/`, restored from the old
-  openchronos, end device, one connection) is built only with SYNC
-  (`CMakeLists.txt`). The radio interrupt is forwarded to it while SYNC
+  openchronos, end device, one connection) is built only for the
+  SimpliciTI set of RADIO (`drivers/rflink.h`). The radio interrupt is
+  forwarded to it while a function
   runs (`drivers/radio.c`, before `RF1AIV` is read: reading it clears the
   pending flag and no frame was ever received).
-- `modules/sync.c`: link to the access point, then every 0.5 s a
+- `modules/sync.c` (linked by `modules/radio.c`): every 0.5 s a
   ready-to-receive packet `[0x01, 0xCB]` and 10 ms listening. The dongle
   answers with the queued command; `SET_WATCH` (0x03) sets the time and
   date (`[1]` hour | 0x80, `[2]` min, `[3]` sec, `[4..5]` year, `[6]`

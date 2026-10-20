@@ -1,74 +1,112 @@
-# Radio menu and range test (RADIO > RANGE)
+# Radio menu (RADIO): SYNC, range test, key remote
 
-Since 2026-10-09, checked on the watch; off by default and not in the
-user's firmware (`make config`, RADIO). The menu entry **RADIO** holds a
-list of radio functions with the kit's USB dongle and its stock firmware;
-the first one is the range test **RANGE**.
+Since 2026-10-09, checked on the watch; off by default (`make config`,
+RADIO). The menu entry **RADIO** holds a list of radio functions with the
+kit's USB dongle and its stock firmware.
 
-Since 2026-10-20 RANGE runs over the protocol of radio flashing (WBSL,
-`drivers/wbsl.c`), without SimpliciTI: RADIO takes ~2 KB instead of
-~8 KB. The first range test over SimpliciTI is kept as **SRNGE**, built
-only with `make config` RADIO_SMPL ("RANGE over SimpliciTI too").
+## One protocol for all functions (since 2026-10-20)
+
+`make config` chooses the protocol for the whole set, never mixed:
+
+| | Radio flashing protocol (WBSL, default) | TI's SimpliciTI (RADIO_SMPL) |
+|---|---|---|
+| Code on the watch | `drivers/wbsl.c`, RADIO with RANGE ~2 KB | `simpliciti/` + `drivers/rflink.c`, ~7 KB more |
+| SYNC (time, event list) | follows | yes, [radio-time-sync.md](radio-time-sync.md) |
+| RANGE | yes | yes |
+| KEYS | not possible: the computer sees no data from the watch | yes |
+
+Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
+RADIO_KEYS, all on by default). Sizes with the user's other modules
+(EVENT, LEVEL, RLOG, …), SimpliciTI: SYNC alone 99.6 %, SYNC + KEYS
+without RLOG 97.9 %, all three do not fit with LEVEL and RLOG (92.8 %
+without both, the test firmware of 2026-10-20). WBSL with RANGE: 76 %.
+
+The computer side takes the protocol from `config.h`
+(`CONFIG_MOD_RADIO_SMPL`), or `-P smpl|wbsl`:
+`python3 contrib/ChronosTool.py sync|range|keys`.
 
 ## Usage
 
-1. On the computer: `python3 contrib/ChronosTool.py wrange` for RANGE
-   (`range` for SRNGE), Ctrl+C stops.
-2. On the watch: RADIO, the function in line 2 (UP/DOWN choose once there
-   are several, DOWN = next), **#** starts it.
-3. ✱ stops, switches the radio off and goes back to the clock. After 10
-   minutes the radio goes off by itself (` OFF` in line 1).
+1. On the watch: RADIO, the function in line 2 (UP/DOWN, DOWN = next).
+   The radio is off while choosing.
+2. **#** starts it. SimpliciTI: `LINK` while the watch links to the
+   dongle (up to 30 s, the buttons wait), `FAIL` if it could not.
+3. It runs until it is done (SYNC), **✱** (radio off, back to the clock)
+   or 10 minutes without a button press (` OFF`). # then starts it again.
 
-RANGE: the watch looks for the dongle (` FIND` in line 2), then the
-dongle sends a small packet about 9 times a second and the watch
-acknowledges each:
+### RANGE
 
-- line 1: RSSI of the dongle's packets in dBm, `----` without a packet;
-- line 2: seconds with a new packet of the last 10 in percent;
+`ChronosTool.py range` (Ctrl+C stops), then RADIO > RANGE > #.
+
+- line 1: RSSI in dBm, `----` without an answer;
+- line 2: seconds with an answer of the last 10 in percent;
 - arcs `(((`: 3 from −60 dBm, 2 from −75 dBm, 1 below, none when lost;
-- a double beep after 3 seconds without a packet (link lost); after one
-  second without a packet the watch looks for the dongle again, so the
-  link comes back on its own;
+- a double beep after 3 seconds without an answer (link lost);
 - **#** while running: count the percentage anew.
 
-The script prints every second how many packets the watch acknowledged
-and how long it took (31 ms without repeats, +~313 ms for each repeat),
-and starts a new session when the dongle gave up.
+SimpliciTI: every second the watch pings the dongle (its stack answers
+by itself) and sends a report `[0x03, sequence, RSSI, percent]` in the
+dongle's data mode; the script prints what the watch sees and how many
+reports the dongle missed.
 
-SRNGE: `LINK` while the watch links to the dongle (up to 30 s), `FAIL` if
-it could not (# tries again). Every second the watch pings the dongle
-(its stack answers by itself), same display, RSSI of the answer; after
-each ping it sends a report `[0x03, sequence, RSSI, percent]` in the
-dongle's data mode, so the script shows what the watch sees.
+WBSL: the watch looks for the dongle (` FIND` in line 2), then the dongle
+sends a small packet about 9 times a second and the watch acknowledges
+each; after a second without one the watch looks for the dongle again, so
+the link comes back on its own. The script prints every second how many
+packets were acknowledged and how long it took (31 ms without repeats,
++~313 ms per repeat) and starts a new session when the dongle gave up.
 
-## Checked on the watch (2026-10-20)
+The two percentages differ: SimpliciTI counts one ping a second that
+must make it both ways at the first try, WBSL a second with at least one
+of ~9 packets (repeats included). At the edge of the range WBSL shows
+more; compare the dBm at the same place instead (the transmit power is
+the same, +1 dBm).
 
-Near the dongle 9–10 packets a second, none lost, −80 dBm at 2–3 m. In
-another room far away many packets needed repeats and sessions ended
-after 2–70 packets; new sessions were found within 0–9 s, and back near
-the dongle the link was steady again without doing anything.
+### KEYS (SimpliciTI only)
+
+The watch as a key remote: `ChronosTool.py keys [UP DOWN NUM]`, then
+RADIO > KEYS > #. UP, DOWN and # press keys on the computer (xdotool key
+names, default `Prior Next F5`: previous / next page or slide, start the
+slide show); line 1 shows the button sent last. The watch sends
+`[0x02, key, sequence, 0]` (# 0x20, UP 0x30, DOWN 0x40, as TI's PPt
+mode) in the dongle's data mode, the script polls `BM_GetData` 20 times a
+second and presses a key for every new sequence number. There is no
+acknowledgement: the script prints each press with its number. Radio
+asleep between presses.
+
+## Checked on the watch
+
+- 2026-10-09: RANGE over SimpliciTI.
+- 2026-10-20: RANGE over WBSL near the dongle 9–10 packets a second, none
+  lost, −80 dBm at 2–3 m; in another room far away many repeats,
+  sessions of 2–70 packets, new sessions found within 0–9 s, back near
+  the dongle steady again by itself.
+- 2026-10-20, SimpliciTI set: SYNC, RANGE and KEYS from the RADIO list
+  (KEYS: # reloaded the browser page with F5; slides still to try).
 
 ## How it works
 
-- `modules/radio.c`: the list (`fns[]`, one entry per function: name,
-  radio on / off, start, every second, #) and the timeout handling; new
-  radio functions are added to that list.
+- `modules/radio.c`: the list (`fns[]` of `struct radio_fn` in
+  `modules/radio.h`: name, start, every second, buttons, stop), the link
+  for the chosen protocol, the timeout, RANGE and KEYS;
+  `radio_fn_end()` when a function is done by itself. SYNC is in
+  `modules/sync.c`. New functions are added to `fns[]`.
+- `modules/radio.h` turns the make config choice into `RADIO_SET_SMPL` /
+  `RADIO_SET_WBSL` and `RADIO_SYNC` / `RADIO_RANGE` / `RADIO_KEYS`;
+  `drivers/rflink.h` builds SimpliciTI only for the SimpliciTI set,
+  `drivers/wbsl.h` the WBSL driver for the WBSL set (and the WBSL debug
+  module).
 - `drivers/wbsl.c`: the radio with the settings of the radio boot loader
   (RFBSL) and the packets of radio flashing. The watch sends a
   broadcast discovery (the dongle answers once per session), the dongle
   sends a header and numbered packets, the watch acknowledges each from
   the radio interrupt (`wbsl_listen()`, forwarded by `drivers/radio.c`).
-- `ChronosTool.py wrange`: `BM_WBSL_Start`, the header once the watch
-  answered, then a 2 byte burst whenever the dongle waits for data, every
-  0.1 s. The dongle **ends the session when the next burst does not come
-  soon enough** (0.5 s pauses ended every session after 1–2 packets) and
-  after ~2 s without acknowledgements (it repeats a packet every
-  ~313 ms); the script then starts a new session.
-- SRNGE: `drivers/rflink.c` (shared with SYNC,
-  [radio-time-sync.md](radio-time-sync.md); `USE_SIMPLICITI` builds the
-  stack when SYNC or RADIO_SMPL is on), the ping is `nwk_ping()` with the
-  RSSI kept by `nwk_frame.c` (`nwk_last_rssi`); `ChronosTool.py range`
-  uses the data mode (`BM_SPL_Start`, `BM_GetData`).
+  The dongle **ends a session when the next burst does not come soon
+  enough** (0.5 s pauses ended every session after 1–2 packets) and after
+  ~2 s without acknowledgements, so the script sends every 0.1 s.
+- SimpliciTI: `drivers/rflink.c` links to the access point; the ping is
+  `nwk_ping()` with the RSSI kept by `nwk_frame.c` (`nwk_last_rssi`); the
+  script uses the data mode (`BM_SPL_Start`, `BM_GetData`).
 - Debug modules for the protocol: WBSL (PING, RECV:
   `ChronosTool.py wbsltest [ping|bytes]`) and BSL (copies the radio boot
   loader to main flash for reading it out).
@@ -76,8 +114,9 @@ the dongle the link was steady again without doing anything.
 ## Not possible with the stock dongle
 
 The dongle never starts a link on its own (only as a simulated BlueRobin
-heart rate strap, a closed protocol), so a beacon the watch just listens
-to needs own dongle firmware (MSP430F5509 + CC1101, flashed with the
-kit's USB programmer through the 4-pin adapter, after reading out the
-stock firmware).
+heart rate strap, a closed protocol), and over WBSL it cannot pass data
+from the watch to the computer. A beacon the watch just listens to, or
+KEYS over WBSL, need own dongle firmware (MSP430F5509 + CC1101, flashed
+with the kit's USB programmer through the 4-pin adapter, after reading
+out the stock firmware).
 An RTL-SDR stick on the computer could also listen to the watch.

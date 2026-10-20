@@ -19,15 +19,14 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 **/
 
-/* The USB dongle with TI's access point firmware speaks SimpliciTI; its
-   "sync" mode keeps one command from the computer (ChronosTool.py sync) and
-   hands it out when the watch asks with a ready-to-receive packet; a
-   status packet back confirms it. When
-   SYNC is opened: link to the dongle (blocking, up to 30 s), then every
-   0.5 s send ready-to-receive and listen 10 ms for a command. SET_WATCH
-   sets the time and date (the alarm, temperature and altitude in that
-   command are ignored). The radio goes off right after that (DONE), or
-   when SYNC is left. See docs/features/radio-time-sync.md.
+/* SYNC in the RADIO list (modules/radio.c), SimpliciTI set: the USB
+   dongle with TI's access point firmware keeps one command from the
+   computer (ChronosTool.py sync) in its "sync" mode and hands it out when
+   the watch asks with a ready-to-receive packet; a status packet back
+   confirms it. Once linked (radio.c) the watch asks every 0.5 s and
+   listens 10 ms for a command. SET_WATCH sets the time and date (the
+   alarm, temperature and altitude in that command are ignored), then the
+   session is over (DONE). See docs/features/radio-time-sync.md.
 
    Before the time the computer may send a list of events for EVENT (own
    commands, see below), one event per command; every command is
@@ -40,10 +39,10 @@
 #include <string.h>
 
 #include "config.h"
-#ifdef CONFIG_MOD_SYNC
+#include "modules/radio.h"
+#if defined(RADIO_SYNC) && defined(RADIO_SET_SMPL)
 
 #include "messagebus.h"
-#include "menu.h"
 
 #include "drivers/display.h"
 #include "drivers/rtca.h"
@@ -80,18 +79,10 @@ static uint8_t ev_stored;       /* events of the last commit, NONE: none */
 #define CMD_END         0x12
 
 #define POLL_MS         500
-#define LINK_TRIES      30      /* seconds */
 #define IDLE_SEC        60      /* give up without a command */
 
-static uint8_t linked;
-static uint8_t done;
+static uint8_t done;            /* 1: time set, 2: END */
 static uint8_t idle;
-
-static void show(const char *l1, const char *l2)
-{
-    display_chars(0, LCD_SEG_L1_3_0, l1, SEG_SET);
-    display_chars(0, LCD_SEG_L2_4_0, l2, SEG_SET);
-}
 
 /* SET_WATCH: [1] hour (bit 7: 24 h), [2] min, [3] sec, [4..5] year,
    [6] month, [7] day */
@@ -195,7 +186,6 @@ static void ev_commit(void)
 }
 #endif
 
-static void finish(const char *l1, const char *l2);
 
 static void poll(enum sys_message msg)
 {
@@ -242,47 +232,17 @@ static void poll(enum sys_message msg)
 
     /* done: radio off right away, nothing more to wait for */
     if (done)
-        finish(NULL, done == 2 ? "  END" : " DONE");
+        radio_fn_end(NULL, done == 2 ? "  END" : " DONE");
 }
 
-static void second(enum sys_message msg)
+static void sync_second(void)
 {
     /* linked, but no command from the computer */
-    if (radio_simpliciti && !done && ++idle == IDLE_SEC)
-        finish("CMD ", " FAIL");
+    if (!done && ++idle == IDLE_SEC)
+        radio_fn_end("CMD ", " FAIL");
 }
 
-static void radio_off(void)
-{
-    /* only once per session. The listeners stay registered until SYNC is
-       left: radio_off() also runs inside poll() (the message bus copes
-       with that since then, but this keeps it simple). */
-    if (!radio_simpliciti)
-        return;
-    timer0_destroy_prog_timer();
-    linked = 0;
-    rflink_close();
-}
-
-static void arcs(uint8_t mode)
-{
-    display_symbol(0, LCD_ICON_BEEPER1, mode);
-    display_symbol(0, LCD_ICON_BEEPER2, mode);
-    display_symbol(0, LCD_ICON_BEEPER3, mode);
-}
-
-/* end of a session: radio off, the arcs stop blinking; # starts anew */
-static void finish(const char *l1, const char *l2)
-{
-    radio_off();
-    arcs(SEG_OFF | BLINK_OFF);
-    if (l1)
-        display_chars(0, LCD_SEG_L1_3_0, l1, SEG_SET);
-    display_chars(0, LCD_SEG_L2_4_0, l2, SEG_SET);
-}
-
-/* link to the dongle and wait for commands */
-static void start(void)
+static void sync_start(void)
 {
     done = 0;
     idle = 0;
@@ -291,47 +251,22 @@ static void start(void)
     ev_stored = 0xFF;
     memset(ev_got, 0, sizeof(ev_got));
 #endif
-    show("SYNC", " LINK");
-    arcs(SEG_ON | BLINK_ON);
-
-    linked = rflink_open(LINK_TRIES);
-    if (!linked) {
-        finish("LINK", " FAIL");
-        return;
-    }
-    show("SYNC", " WAIT");
+    display_chars(0, LCD_SEG_L1_3_0, "WAIT", SEG_SET);
+    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
+    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
+    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
+    sys_messagebus_register(&poll, SYS_MSG_TIMER_PROG);
     timer0_create_prog_timer(POLL_MS);
 }
 
-/* #: a new session once the last one is over */
-static void num_pressed(void)
+static void sync_stop(void)
 {
-    if (!radio_simpliciti)
-        start();
-}
-
-static void sync_activate(void)
-{
-    sys_messagebus_register(&poll, SYS_MSG_TIMER_PROG);
-    sys_messagebus_register(&second, SYS_MSG_RTC_SECOND);
-    start();
-}
-
-static void sync_deactivate(void)
-{
-    radio_off();
+    timer0_destroy_prog_timer();
     sys_messagebus_unregister_all(&poll);
-    sys_messagebus_unregister_all(&second);
-    arcs(SEG_OFF | BLINK_OFF);
-    display_clear(0, 1);
-    display_clear(0, 2);
 }
 
-void mod_sync_init(void)
-{
-    menu_set_icon(menu_add_entry("SYNC", NULL, NULL, &num_pressed, NULL, NULL, NULL,
-                                 &sync_activate, &sync_deactivate),
-                  LCD_ICON_BEEPER1, 3);
-}
+const struct radio_fn radio_fn_sync = {
+    "SYNC", &sync_start, &sync_second, NULL, NULL, NULL, &sync_stop
+};
 
-#endif /* CONFIG_MOD_SYNC */
+#endif /* RADIO_SYNC && RADIO_SET_SMPL */

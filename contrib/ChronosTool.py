@@ -61,6 +61,7 @@ import os
 import serial
 import time
 import zlib
+import subprocess
 import datetime
 
 ###################################################################################################
@@ -512,7 +513,7 @@ class CBM:
             print( "The watch did not confirm END." )
 
     def spl_sync( self, dt=[], celsius=0, meters=0, events=None ):
-        """Set the watch time over SimpliciTI (SYNC entry on the watch),
+        """Set the watch time over SimpliciTI (RADIO > SYNC on the watch),
         before that optionally send the event list for EVENT.
 
         BM_SPL_Start starts SimpliciTI on the access point, BM_SYNC_Start
@@ -529,7 +530,7 @@ class CBM:
         self.spl_start()
         time.sleep( 0.2 )
         self.sync_start()
-        print("Open SYNC on the watch (waiting up to 90 s)...")
+        print("Open RADIO > SYNC on the watch and press # (waiting up to 90 s)...")
         wait = 90
         if items is not None:
             for p in items:
@@ -565,6 +566,77 @@ class CBM:
             print( "Watch time set: %04d-%02d-%02d %02d:%02d:%02d" % (
                 ( reply[4] << 8 ) | reply[5], reply[6], reply[7],
                 reply[1] & 0x7f, reply[2], reply[3] ) )
+        self.spl_stop()
+
+    def spl_range( self ):
+        """Range test with RADIO > RANGE of the watch, SimpliciTI set.
+
+        BM_SPL_Start puts the access point into SimpliciTI data mode; its
+        stack answers the watch's pings by itself. After each ping the
+        watch sends a report [0x03, sequence, RSSI, percent]; the access
+        point keeps the last one (BM_GetData). Shown per report: what the
+        watch sees (RSSI of the dongle's answer, answered pings of the
+        last 10) and how many reports the dongle missed."""
+        self.spl_start()
+        print("Open RADIO > RANGE on the watch and press #. Ctrl+C stops.")
+        last_seq = None
+        last_time = time.time()
+        got = missed = 0
+        warned = False
+        try:
+            while True:
+                data = self.spl_getdata()
+                now = time.time()
+                if len( data ) >= 4 and data[0] == 0x03 and data[1] != last_seq:
+                    if last_seq is not None:
+                        missed += ( data[1] - last_seq - 1 ) & 0xff
+                    got += 1
+                    last_seq = data[1]
+                    last_time = now
+                    warned = False
+                    if data[2] == 0x80:
+                        rssi = "  no answer"
+                    else:
+                        rssi = "%4d dBm" % ( data[2] - 256 if data[2] > 127 else data[2] )
+                    print( "%s  #%3d  watch: %s, %3d %% answered   dongle: %d reports, %d missed" % (
+                        time.strftime( "%H:%M:%S" ), data[1], rssi, data[3], got, missed ) )
+                elif opt.verbose and len( data ) >= 4 and data[0] != 0x03:
+                    print( "data:", bytes( data ).hex(), file=sys.stderr )
+                if last_seq is not None and now - last_time > 3 and not warned:
+                    print( "%s  no report from the watch for 3 s" % time.strftime( "%H:%M:%S" ) )
+                    warned = True
+                time.sleep( 0.25 )
+        except KeyboardInterrupt:
+            print()
+        self.spl_stop()
+
+    def spl_keys( self, keys ):
+        """RADIO > KEYS of the watch (SimpliciTI set): a key remote. The
+        watch sends [0x02, key, sequence, 0] in the dongle's data mode for
+        UP (0x30), DOWN (0x40) and # (0x20); the access point keeps the
+        last packet (BM_GetData), a new sequence number is a new press.
+        The keys are pressed with xdotool (X11)."""
+        names = { 0x30: keys[0], 0x40: keys[1], 0x20: keys[2] }
+        self.spl_start()
+        print("Open RADIO > KEYS on the watch and press #. Ctrl+C stops.")
+        print("UP: %s, DOWN: %s, #: %s" % tuple( keys ))
+        stale = bytes( self.spl_getdata() )     # left from an earlier session
+        last_seq = None
+        try:
+            while True:
+                data = bytes( self.spl_getdata() )
+                if len( data ) >= 4 and data[0] == 0x02 and data != stale and data[2] != last_seq:
+                    last_seq = data[2]
+                    key = names.get( data[1] )
+                    print( "%s  #%3d  %s" % ( time.strftime( "%H:%M:%S" ), data[2], key or "unknown key %02x" % data[1] ) )
+                    if key:
+                        try:
+                            subprocess.run( [ "xdotool", "key", key ], check=False )
+                        except FileNotFoundError:
+                            print( "xdotool not found, keys are only printed", file=sys.stderr )
+                time.sleep( 0.05 )
+        except KeyboardInterrupt:
+            print()
         self.spl_stop()
 
     def transmitburst( self, data ):
@@ -634,7 +706,7 @@ class CBM:
         self.wbsl_stop()
 
     def wbsl_range( self, interval=0.1, giveup=10.0 ):
-        "Range test with RADIO > RANGE on the watch: a small packet every interval"
+        "Range test with RADIO > RANGE of the watch, WBSL set: a small packet every interval"
         # The dongle ends the session (status 128) when the next burst does
         # not come soon enough after an acknowledgement (0.5 s: ended,
         # ~0.15 s: went on), so packets go every 0.1 s.
@@ -906,18 +978,23 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|sync|prg|accel|wrange|range|wbsltest [<arguments> ...]
+       %prog [options] rfbsl|prg|sync|range|keys|accel|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
-       %prog [options] sync [events.txt]
        prg   = rfbsl followed by sync
        %prog [options] prg <firmware file> [temperature] [altitude]
-       accel = read accelrometer data
-       wrange = range test with RADIO > RANGE on the watch (radio flashing protocol)
-       %prog [options] wrange [seconds between packets, default 0.1]
-       range = range test with RADIO > SRNGE on the watch (SimpliciTI)
-       %prog [options] wbsltest [ping|<bytes>]
-       wbsltest = test of the WBSL debug module on the watch"""
+
+       radio functions of the watch (RADIO), over the protocol of the
+       watch firmware (-P, default taken from config.h):
+       %prog [options] sync [events.txt]          RADIO > SYNC (SimpliciTI)
+       %prog [options] range [seconds]            RADIO > RANGE (seconds
+                                                  between packets, WBSL)
+       %prog [options] keys [UP DOWN NUM]         RADIO > KEYS (SimpliciTI),
+                                                  xdotool key names, default
+                                                  Prior Next F5
+
+       accel = read accelerometer data
+       %prog [options] wbsltest [ping|<bytes>]    WBSL debug module"""
 parser = OptionParser( usage=usage, version="%prog "+version )
 parser.add_option( "-d", "--device", dest="device", metavar="DEVICE",
         help="specify USB device of Base Module, will guess if ommited" )
@@ -932,7 +1009,30 @@ parser.add_option( "-T", "--no-time", action="store_false", dest="settime", defa
 parser.add_option( "--time-offset", type="int", dest="time_offset", default=1, metavar="SECONDS",
         help="rfbsl: seconds added to the time sent, to cover the watch's reboot (default 1)" )
 
+parser.add_option( "-P", "--protocol", dest="protocol", choices=[ "smpl", "wbsl" ],
+        help="radio functions: smpl (TI's SimpliciTI) or wbsl (radio flashing protocol); default from config.h" )
+
 (opt, args) = parser.parse_args()
+
+def radio_protocol():
+    """The protocol of the radio functions: -P, else as config.h has it
+    (CONFIG_MOD_RADIO_SMPL), else smpl."""
+    if opt.protocol:
+        return opt.protocol
+    path = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), "..", "config.h" )
+    try:
+        with open( path ) as f:
+            lines = [ l.strip() for l in f ]
+    except OSError:
+        return "smpl"
+    if "#define CONFIG_MOD_RADIO" not in lines:
+        return "smpl"
+    return "smpl" if "#define CONFIG_MOD_RADIO_SMPL" in lines else "wbsl"
+
+def need_smpl( what ):
+    if radio_protocol() != "smpl":
+        print("ERROR: %s works only with the SimpliciTI set (-P smpl); the firmware uses the radio flashing protocol" % what, file=sys.stderr)
+        sys.exit( 5 )
 
 #Command must be given
 if len( args ) == 0:
@@ -964,6 +1064,7 @@ if command == "rfbsl":
     bm = CBM( opt.device )
     bm.wbsl_download( file )
 elif command == "sync":
+    need_smpl( "sync" )
     events = None
     temp = 0
     alt = 0
@@ -980,6 +1081,7 @@ elif command == "sync":
     bm = CBM( opt.device )
     bm.spl_sync(celsius=temp, meters=alt, events=events)
 elif command == "prg":
+    need_smpl( "prg (sync after flashing)" )
     if len( args ) < 2:
             print("ERROR: prg requires file name as argument", file=sys.stderr)
             sys.exit( 5 )
@@ -998,10 +1100,15 @@ elif command == "prg":
     bm.spl_sync(celsius=temp, meters=alt)
 elif command == "range":
     bm = CBM( opt.device )
-    bm.spl_range()
-elif command == "wrange":
+    if radio_protocol() == "smpl":
+        bm.spl_range()
+    else:
+        bm.wbsl_range( float( args[1] ) if len( args ) >= 2 else 0.1 )
+elif command == "keys":
+    need_smpl( "keys" )
+    keys = args[1:4] if len( args ) >= 4 else [ "Prior", "Next", "F5" ]
     bm = CBM( opt.device )
-    bm.wbsl_range( float( args[1] ) if len( args ) >= 2 else 0.1 )
+    bm.spl_keys( keys )
 elif command == "wbsltest":
     bm = CBM( opt.device )
     if len( args ) >= 2 and args[1] == "ping":

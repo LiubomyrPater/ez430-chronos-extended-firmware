@@ -21,7 +21,7 @@
 
 /* Events come from a text file, turned into events_table.h at build time
    by tools/make_events.py. With SYNC the computer can also send a new list
-   over radio (ChronosTool.py sync events.txt): it is kept in a flash
+   over radio (RADIO > SYNC, ChronosTool.py sync events.txt): it is kept in a flash
    segment of its own and used instead of the built-in one, until a
    firmware with a different built-in list is flashed. Otherwise only the
    "done" marks of today are written (info segment B), so a yearly event
@@ -43,10 +43,11 @@
 #include "drivers/buzzer.h"
 
 #include "event.h"
+#include "modules/radio.h"
 
 #include "events_table.h"
 
-#ifdef CONFIG_MOD_SYNC
+#ifdef RADIO_SYNC
 /* list received over radio (modules/sync.c): one main flash segment */
 #define RADIO_MAX   36
 #define STORE_MAGIC 0x4552      /* "ER" */
@@ -555,7 +556,7 @@ static void event_deactivate(void)
     menu_arrows(0);
 }
 
-#ifdef CONFIG_MOD_SYNC
+#ifdef RADIO_SYNC
 /* the stored list, read through a pointer the compiler cannot follow:
    ev_store is const with a known initializer */
 static const struct event_store *store(void)
@@ -623,7 +624,7 @@ void event_store_list(const struct event *ev, uint8_t count, uint16_t id)
 
 void mod_event_init(void)
 {
-#ifdef CONFIG_MOD_SYNC
+#ifdef RADIO_SYNC
     load_list();
 #endif
     check_day();

@@ -24,9 +24,10 @@
 
 #include <stdint.h>
 #include "config.h"
+#include "modules/radio.h"
 
-/* built in when a module uses it */
-#if defined(CONFIG_MOD_RADIO) || defined(CONFIG_MOD_WBSLTEST)
+/* built in for the WBSL set of radio functions and the WBSL debug module */
+#if defined(RADIO_SET_WBSL) || defined(CONFIG_MOD_WBSLTEST)
 #define USE_WBSL
 #endif
 

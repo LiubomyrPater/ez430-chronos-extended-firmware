@@ -24,9 +24,10 @@
 
 #include <stdint.h>
 #include "config.h"
+#include "modules/radio.h"
 
-/* SimpliciTI is built in when a module uses it */
-#if defined(CONFIG_MOD_SYNC) || defined(CONFIG_MOD_RADIO_SMPL)
+/* SimpliciTI is built in for the SimpliciTI set of radio functions */
+#ifdef RADIO_SET_SMPL
 #define USE_SIMPLICITI
 #endif
 
