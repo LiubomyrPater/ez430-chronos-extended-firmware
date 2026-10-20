@@ -26,7 +26,7 @@
 #include "config.h"
 
 /* SimpliciTI is built in when a module uses it */
-#if defined(CONFIG_MOD_SYNC) || defined(CONFIG_MOD_RADIO)
+#if defined(CONFIG_MOD_SYNC) || defined(CONFIG_MOD_RADIO_SMPL)
 #define USE_SIMPLICITI
 #endif
 

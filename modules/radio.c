@@ -19,23 +19,35 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 **/
 
-/* RADIO: one menu entry with its own list of radio functions, all over
-   SimpliciTI to the dongle (drivers/rflink.c). Line 2 shows the function,
-   UP/DOWN choose it (DOWN = next), # starts it: the watch links to the
-   dongle (LINK, up to 30 s), then the function runs until ✱ (back to the
-   clock) or 10 minutes have passed (radio off, " OFF"). The radio is on
-   only while a function runs.
+/* RADIO: one menu entry with its own list of radio functions with the
+   kit's USB dongle. Line 2 shows the function, UP/DOWN choose it (DOWN =
+   next), # starts it, it runs until ✱ (back to the clock) or 10 minutes
+   have passed (radio off, " OFF"). The radio is on only while a function
+   runs.
 
-   RANGE, range test: run "python3 contrib/ChronosTool.py range" on the
-   computer first. Every second the watch pings the dongle (its stack
-   answers by itself) and shows
-     line 1: RSSI of the answer in dBm ("----" when it got none),
-     line 2: answered pings of the last 10 in percent,
+   RANGE, range test over the radio flashing protocol (drivers/wbsl.c, no
+   SimpliciTI): run "python3 contrib/ChronosTool.py wrange" on the
+   computer first. The watch looks for the dongle (line 2 " FIND"), then
+   the dongle sends a small packet twice a second, the watch acknowledges
+   each and shows
+     line 1: RSSI of the dongle's packets in dBm ("----": none),
+     line 2: seconds with a packet of the last 10 in percent,
      arcs (((: 3 from -60 dBm, 2 from -75 dBm, 1 below, none when lost.
-   Three missed pings in a row beep once (the link is lost). Then it
-   sends [0x03, sequence, RSSI, percent] in the dongle's data mode, so the
-   computer shows what the watch sees and how many reports it missed.
-   # while running: count the percentage anew. */
+   After a second without a packet the watch looks for the dongle again
+   every second (the script starts a new session when one is over or the
+   dongle gave up); three seconds without a packet beep once (the link is
+   lost). The script prints how long each packet took (repeats when
+   acknowledgements got lost).
+
+   SRNGE (CONFIG_MOD_RADIO_SMPL), the first range test, over SimpliciTI
+   (drivers/rflink.c): "python3 contrib/ChronosTool.py range" on the
+   computer, # links to the dongle (LINK, up to 30 s). Every second the
+   watch pings the dongle (its stack answers by itself), line 1/2 and the
+   arcs as above, RSSI of the answer. It sends [0x03, sequence, RSSI,
+   percent] in the dongle's data mode, so the computer shows what the
+   watch sees.
+
+   # while a range test runs: count the percentage anew. */
 
 #include "config.h"
 #ifdef CONFIG_MOD_RADIO
@@ -45,20 +57,25 @@
 
 #include "drivers/display.h"
 #include "drivers/buzzer.h"
-#include "drivers/rflink.h"
+#include "drivers/wbsl.h"
 
+#ifdef CONFIG_MOD_RADIO_SMPL
+#include "drivers/rflink.h"
 #include "bsp.h"
 #include "mrfi.h"
 #include "nwk_types.h"
 #include "nwk_api.h"
 /* the ping itself: SMPL_Ping() would need the stack's EXTENDED_API */
 #include "nwk_ping.h"
+#endif
 
 #define LINK_TRIES      30          /* seconds */
 #define RUN_MAX_SEC     600         /* radio off after 10 minutes */
 
 struct radio_fn {
     const char *name;
+    uint8_t (*open)(void);          /* radio on: 1 = ok */
+    void (*close)(void);
     void (*start)(void);
     void (*second)(void);
     void (*num)(void);
@@ -68,16 +85,16 @@ static uint8_t sel;                 /* function in the list */
 static uint8_t running;
 static uint16_t run_sec;
 
-/* ------------------------------ RANGE ------------------------------ */
+static void show_list(const char *l1);
 
-#define RANGE_WINDOW    10          /* pings for the percentage */
+/* --------------------------- range display -------------------------- */
+
+#define RANGE_WINDOW    10          /* seconds for the percentage */
 #define RANGE_LOST      3           /* missed in a row: link lost */
-#define RANGE_REPORT    0x03        /* report type in the data mode */
 
 static uint16_t range_hist;         /* bit set = answered, newest bit 0 */
-static uint8_t range_count;         /* pings in range_hist, max WINDOW */
+static uint8_t range_count;         /* seconds in range_hist, max WINDOW */
 static uint8_t range_missed;        /* missed in a row */
-static uint8_t range_seq;
 static note range_lost_beep[4] = {0x1931, 0x1900, 0x1931, 0x000F};
 
 static void arcs(uint8_t n)
@@ -128,28 +145,12 @@ static void range_start(void)
     arcs(0);
 }
 
-static void range_second(void)
+/* one second of a range test; returns the percentage */
+static uint8_t range_tick(uint8_t ok, int8_t rssi)
 {
-    uint8_t ok, pct, report[4];
-    int8_t rssi = nwk_last_rssi;
-
-    SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_AWAKE, 0);
-    ok = nwk_ping(rflink_id) == SMPL_SUCCESS;
-    if (ok)
-        rssi = nwk_last_rssi;
-
     range_hist = (range_hist << 1) | ok;
     if (range_count < RANGE_WINDOW)
         range_count++;
-    pct = range_percent();
-
-    /* the report for the computer, also when the ping got no answer */
-    report[0] = RANGE_REPORT;
-    report[1] = ++range_seq;
-    report[2] = ok ? (uint8_t)rssi : 0x80;
-    report[3] = pct;
-    SMPL_SendOpt(rflink_id, report, sizeof(report), SMPL_TXOPTION_NONE);
-    SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_SLEEP, 0);
 
     if (ok) {
         range_missed = 0;
@@ -161,14 +162,143 @@ static void range_second(void)
         display_chars(0, LCD_SEG_L1_3_0, "----", SEG_SET);
         arcs(0);
     }
+    return range_percent();
+}
+
+static void show_percent(uint8_t pct)
+{
     display_clear(0, 2);
     _printf(0, LCD_SEG_L2_2_0, "%3u", pct);
 }
 
+/* --------------------------- RANGE (WBSL) --------------------------- */
+
+static volatile uint8_t wr_found;   /* the dongle answered once */
+static volatile uint8_t wr_got;     /* a new packet in this second */
+static volatile int8_t wr_rssi;
+static uint16_t wr_last;            /* number of the last packet */
+
+/* from the radio interrupt, for every packet for the watch */
+static void wr_packet(uint8_t r)
+{
+    uint16_t num;
+
+    /* the answer to the discovery; later answers (a new session of the
+       same dongle) need no care, its header follows */
+    if (!wr_found) {
+        if (r == 1 && wbsl_is_answer())
+            wr_found = 1;
+        return;
+    }
+    if (wbsl_buf[2] != wbsl_dongle)
+        return;
+    if (r != 1) {
+        wbsl_ack(0, wr_last + 1);
+        return;
+    }
+    if (wbsl_buf[0] == 4) {         /* header: number of packets */
+        wr_last = 0xFFFF;
+        wbsl_ack(1, 0x7FFF);
+        return;
+    }
+    if (wbsl_buf[0] < 5)
+        return;
+    num = (uint16_t)wbsl_buf[3] << 8 | wbsl_buf[4];
+    wbsl_ack(1, num);
+    wr_rssi = wbsl_rssi();
+    if (num != wr_last) {           /* not a repeat */
+        wr_last = num;
+        wr_got = 1;
+    }
+}
+
+static uint8_t wr_open(void)
+{
+    if (!wbsl_open())
+        return 0;
+    wr_found = 0;
+    wr_got = 0;
+    wbsl_listen(&wr_packet);
+    return 1;
+}
+
+static void wr_start(void)
+{
+    range_start();
+    display_chars(0, LCD_SEG_L2_4_0, " FIND", SEG_SET);
+    wbsl_discover();
+}
+
+static void wr_second(void)
+{
+    uint8_t ok = wr_got;
+
+    wr_got = 0;
+    if (!wr_found) {
+        wbsl_discover();
+        return;
+    }
+    show_percent(range_tick(ok, wr_rssi));
+    /* a second without a packet: the session may be over (the script
+       starts the next one) or the dongle gave up, look for it again; a
+       new session is found before the beep after RANGE_LOST seconds */
+    if (range_missed)
+        wbsl_discover();
+}
+
+/* ------------------------- SRNGE (SimpliciTI) ----------------------- */
+
+#ifdef CONFIG_MOD_RADIO_SMPL
+
+#define RANGE_REPORT    0x03        /* report type in the data mode */
+
+static uint8_t range_seq;
+
+static uint8_t smpl_open(void)
+{
+    uint8_t ok;
+
+    show_list("LINK");
+    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
+    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
+    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
+    ok = rflink_open(LINK_TRIES);
+    arcs(0);
+    return ok;
+}
+
+static void smpl_second(void)
+{
+    uint8_t ok, pct, report[4];
+    int8_t rssi = nwk_last_rssi;
+
+    SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_AWAKE, 0);
+    ok = nwk_ping(rflink_id) == SMPL_SUCCESS;
+    if (ok)
+        rssi = nwk_last_rssi;
+    pct = range_tick(ok, rssi);
+
+    /* the report for the computer, also when the ping got no answer */
+    report[0] = RANGE_REPORT;
+    report[1] = ++range_seq;
+    report[2] = ok ? (uint8_t)rssi : 0x80;
+    report[3] = pct;
+    SMPL_SendOpt(rflink_id, report, sizeof(report), SMPL_TXOPTION_NONE);
+    SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_SLEEP, 0);
+
+    show_percent(pct);
+}
+
+#endif /* CONFIG_MOD_RADIO_SMPL */
+
 /* ------------------------------ list ------------------------------- */
 
 static const struct radio_fn fns[] = {
-    {"RANGE", &range_start, &range_second, &range_num},
+    {"RANGE", &wr_open, &wbsl_close, &wr_start, &wr_second, &range_num},
+#ifdef CONFIG_MOD_RADIO_SMPL
+    {"SRNGE", &smpl_open, &rflink_close, &range_start, &smpl_second,
+     &range_num},
+#endif
 };
 #define FN_COUNT (sizeof(fns) / sizeof(fns[0]))
 
@@ -184,7 +314,7 @@ static void radio_second(enum sys_message msg)
     if (++run_sec >= RUN_MAX_SEC) {
         sys_messagebus_unregister_all(&radio_second);
         running = 0;
-        rflink_close();
+        fns[sel].close();
         arcs(0);
         show_list(" OFF");
         return;
@@ -198,7 +328,7 @@ static void stop(void)
         sys_messagebus_unregister_all(&radio_second);
         running = 0;
     }
-    rflink_close();
+    fns[sel].close();
 }
 
 static void num_pressed(void)
@@ -207,22 +337,16 @@ static void num_pressed(void)
         fns[sel].num();
         return;
     }
-    show_list("LINK");
-    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
-    if (!rflink_open(LINK_TRIES)) {
+    if (!fns[sel].open()) {
         arcs(0);
         show_list("FAIL");
         return;
     }
-    arcs(0);
     running = 1;
     run_sec = 0;
     fns[sel].start();
     sys_messagebus_register(&radio_second, SYS_MSG_RTC_SECOND);
 }
-
 /* DOWN: next function, UP: previous; not while one runs */
 static void down_pressed(void)
 {

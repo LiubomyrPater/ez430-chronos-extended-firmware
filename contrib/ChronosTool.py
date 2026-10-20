@@ -573,6 +573,103 @@ class CBM:
                     break
         self.wbsl_stop()
 
+    def wbsl_test( self, size ):
+        "Test burst for WBSL > RECV on the watch (modules/wbsltest.c)"
+        payload = bytearray( ( i * 7 + 3 ) & 0xff for i in range( size ) )
+        data = CBMdata()
+        data.chunks.append( CBMchunk( 0x8000, payload ) )
+        # the watch reads whole packets from its 64 byte RX FIFO
+        CBMburst.setmaxlen( 48 )
+        packets = len( data.chunks[0].tobursts() )
+        total = sum( payload ) & 0xffff
+        print("Sending %d bytes in %d packets, sum %04x" % ( size, packets, total ))
+        print("Start WBSL > RECV on the watch now (Ctrl+C to stop)")
+        t = time.time()
+        self.transmitburst( data )
+        print("Done in %.1f s, the watch should show %04x and %d"
+              % ( time.time() - t, total, size ))
+
+    def wbsl_ping( self ):
+        "Dongle in WBSL mode for WBSL > PING on the watch, prints its status"
+        self.wbsl_start()
+        print("WBSL on, start WBSL > PING on the watch (Ctrl+C to stop)")
+        last = None
+        try:
+            while True:
+                status = ( self.wbsl_getstatus()[0], self.wbsl_getpacketstatus()[0] )
+                if status != last:
+                    print(time.strftime( "%H:%M:%S" ), "status", status, "packet status", status[1])
+                    last = status
+                time.sleep( 0.2 )
+        except KeyboardInterrupt:
+            pass
+        self.wbsl_stop()
+
+    def wbsl_range( self, interval=0.1, giveup=10.0 ):
+        "Range test with RADIO > RANGE on the watch: a small packet every interval"
+        # The dongle ends the session (status 128) when the next burst does
+        # not come soon enough after an acknowledgement (0.5 s: ended,
+        # ~0.15 s: went on), so packets go every 0.1 s.
+        # Header: the low byte must not be 1 (would read as the discovery
+        # answer on the watch).
+        total = 0x7FFE
+        session = 0
+        while True:
+            self.wbsl_start()
+            session += 1
+            print(time.strftime( "%H:%M:%S" ), "session", session,
+                  "- waiting for the watch (RADIO > RANGE)")
+            seq = 0
+            sent = None         # time the packet in flight was handed over
+            last = 0            # time the last packet was handed over
+            acked = 0           # time of the last acknowledgement
+            times = []          # acknowledgement times in this second
+            second = int( time.time() )
+            try:
+                while True:
+                    status = self.wbsl_getpacketstatus()[0]
+                    now = time.time()
+                    if int( now ) != second:
+                        second = int( now )
+                        if seq:
+                            if times:
+                                print(time.strftime( "%H:%M:%S" ), "%3d acknowledged, %3.0f ms on average, %4.0f ms max"
+                                      % ( len( times ), sum( times ) / len( times ), max( times ) ))
+                            else:
+                                print(time.strftime( "%H:%M:%S" ), "  0 acknowledged")
+                        times = []
+                    if status == 4:     # WBSL_WAITFORSIZE: the watch answered
+                        self.sendcmd( 0x47, [0x00, total & 0xff, total >> 8] )
+                        print(time.strftime( "%H:%M:%S" ), "watch found")
+                        sent = now
+                    elif status == 8:   # WBSL_WAITFORDATA: last one acknowledged
+                        if sent is not None:
+                            if seq:
+                                times.append( ( now - sent ) * 1000 )
+                            acked = now
+                            sent = None
+                        if now - last >= interval:
+                            seq += 1
+                            self.sendburst( CBMburst( 0x02, [0x52, seq & 0xff] ) )
+                            sent = last = now
+                        else:
+                            time.sleep( 0.01 )
+                    elif status in ( 1, 2 ):    # disabled / processing
+                        if sent is not None and now - sent > giveup:
+                            print(time.strftime( "%H:%M:%S" ),
+                                  "no acknowledgement for %.0f s, new session" % giveup)
+                            break
+                        time.sleep( 0.01 )
+                    else:               # complete or an error: new session
+                        print(time.strftime( "%H:%M:%S" ), "session over after %d packets, %.0f ms after the last acknowledgement (dongle status %d), new session"
+                              % ( seq, ( now - acked ) * 1000 if acked else 0, status ))
+                        break
+            except KeyboardInterrupt:
+                self.wbsl_stop()
+                return
+            self.wbsl_stop()
+            time.sleep( 0.3 )
+
     def wbsl_download( self, txtdata ):
 
         #Prepare data for downloading to watch
@@ -781,14 +878,18 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|sync|prg|accel|range [<arguments> ...]
+       %prog [options] rfbsl|sync|prg|accel|wrange|range|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
        %prog [options] sync [temperature] [altitude]
        prg   = rfbsl followed by sync
        %prog [options] prg <firmware file> [temperature] [altitude]
        accel = read accelrometer data
-       range = range test with RADIO > RANGE on the watch"""
+       wrange = range test with RADIO > RANGE on the watch (radio flashing protocol)
+       %prog [options] wrange [seconds between packets, default 0.1]
+       range = range test with RADIO > SRNGE on the watch (SimpliciTI)
+       %prog [options] wbsltest [ping|<bytes>]
+       wbsltest = test of the WBSL debug module on the watch"""
 parser = OptionParser( usage=usage, version="%prog "+version )
 parser.add_option( "-d", "--device", dest="device", metavar="DEVICE",
         help="specify USB device of Base Module, will guess if ommited" )
@@ -863,6 +964,15 @@ elif command == "prg":
 elif command == "range":
     bm = CBM( opt.device )
     bm.spl_range()
+elif command == "wrange":
+    bm = CBM( opt.device )
+    bm.wbsl_range( float( args[1] ) if len( args ) >= 2 else 0.1 )
+elif command == "wbsltest":
+    bm = CBM( opt.device )
+    if len( args ) >= 2 and args[1] == "ping":
+        bm.wbsl_ping()
+    else:
+        bm.wbsl_test( int( args[1] ) if len( args ) >= 2 else 300 )
 elif command == "accel":
         bm = CBM( opt.device )
         bm.spl_start()

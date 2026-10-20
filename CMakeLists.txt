@@ -85,6 +85,7 @@ set(source_files
     modules/sync.c
     modules/radio.c
     drivers/rflink.c
+    drivers/wbsl.c
 
     # SimpliciTI (TI's network stack, end device), used by the SYNC and
     # RADIO modules; removed by the linker when they are off
@@ -109,6 +110,8 @@ set(source_files
     modules/segtest.c
     modules/awake.c
     modules/crashtest.c
+    modules/bsldump.c
+    modules/wbsltest.c
     modules/resetlog.c
 )
 

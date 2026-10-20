@@ -41,6 +41,7 @@
 // driver
 #include "rf1a.h"
 #include "rflink.h"
+#include "wbsl.h"
 
 // *************************************************************************************************
 // Extern section
@@ -172,6 +173,10 @@ void radio_ISR(void)
         MRFI_RadioIsr();
         return;
     }
+#endif
+#ifdef USE_WBSL
+    if (wbsl_isr())
+        return;
 #endif
     rf1aivec = RF1AIV;
     if (rf1aivec == RF1AIV_NONE) { // RF1A interface interrupt (error etc.)
