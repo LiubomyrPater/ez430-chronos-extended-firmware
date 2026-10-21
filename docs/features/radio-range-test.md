@@ -10,8 +10,8 @@ kit's USB dongle and its stock firmware.
 
 | | Radio flashing protocol (WBSL, default) | TI's SimpliciTI (RADIO_SMPL) |
 |---|---|---|
-| Code on the watch | `drivers/wbsl.c`, RADIO with RANGE ~2 KB | `simpliciti/` + `drivers/rflink.c`, ~7 KB more |
-| SYNC (time, event list) | follows | yes, [radio-time-sync.md](radio-time-sync.md) |
+| Code on the watch | `drivers/wbsl.c`, RADIO with SYNC and RANGE ~3 KB | `simpliciti/` + `drivers/rflink.c`, ~7 KB more |
+| SYNC (time, event list) | yes, one fast session | yes, [radio-time-sync.md](radio-time-sync.md) |
 | RANGE | yes | yes |
 | KEYS | not possible: the computer sees no data from the watch | yes |
 
@@ -19,7 +19,8 @@ Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
 RADIO_KEYS, all on by default). Sizes with the user's other modules
 (EVENT, LEVEL, RLOG, …), SimpliciTI: SYNC alone 99.6 %, SYNC + KEYS
 without RLOG 97.9 %, all three do not fit with LEVEL and RLOG (92.8 %
-without both, the test firmware of 2026-10-20). WBSL with RANGE: 76 %.
+without both, the test firmware of 2026-10-20). WBSL with SYNC and RANGE
+and all of the user's modules: 82.6 %.
 
 The computer side takes the protocol from `config.h`
 (`CONFIG_MOD_RADIO_SMPL`), or `-P smpl|wbsl`:

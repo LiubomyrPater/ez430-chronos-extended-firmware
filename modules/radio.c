@@ -33,8 +33,7 @@
    WBSL: the watch looks for the dongle with a discovery packet, the
    dongle then sends on its own (drivers/wbsl.c).
 
-   SYNC (SimpliciTI; WBSL follows): time and event list from the
-   computer, modules/sync.c.
+   SYNC: time and event list from the computer, modules/sync.c.
 
    RANGE, range test: every second line 1 the RSSI in dBm ("----": none),
    line 2 the seconds with an answer of the last 10 in percent, arcs (((
@@ -241,13 +240,11 @@ static void wr_packet(uint8_t r)
         wbsl_ack(0, wr_last + 1);
         return;
     }
-    if (wbsl_buf[0] == 4) {         /* header: number of packets */
+    if (wbsl_buf[0] < 6) {          /* header (5 long): number of packets */
         wr_last = 0xFFFF;
         wbsl_ack(1, 0x7FFF);
         return;
     }
-    if (wbsl_buf[0] < 5)
-        return;
     num = (uint16_t)wbsl_buf[3] << 8 | wbsl_buf[4];
     wbsl_ack(1, num);
     wr_rssi = wbsl_rssi();

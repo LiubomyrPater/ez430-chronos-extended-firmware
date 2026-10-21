@@ -29,7 +29,7 @@
    RADIO_SET_SMPL  TI's SimpliciTI (drivers/rflink.c, ~7 KB): SYNC,
                    RANGE, KEYS;
    RADIO_SET_WBSL  the protocol of radio flashing (drivers/wbsl.c,
-                   ~1 KB): RANGE (SYNC follows). */
+                   ~1 KB): SYNC, RANGE. */
 #ifdef CONFIG_MOD_RADIO
 #ifdef CONFIG_MOD_RADIO_SMPL
 #define RADIO_SET_SMPL
@@ -37,7 +37,7 @@
 #define RADIO_SET_WBSL
 #endif
 /* the functions built in (make config) */
-#if defined(CONFIG_MOD_RADIO_SYNC) && defined(RADIO_SET_SMPL)
+#ifdef CONFIG_MOD_RADIO_SYNC
 #define RADIO_SYNC              /* time and event list from the computer */
 #endif
 #ifdef CONFIG_MOD_RADIO_RANGE

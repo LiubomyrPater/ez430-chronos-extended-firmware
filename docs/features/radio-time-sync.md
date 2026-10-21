@@ -4,13 +4,15 @@ Set the watch time from the computer at any moment, without flashing:
 RADIO > SYNC on the watch, a command on the computer. Works since
 2026-10-10 with the kit's USB dongle and its stock TI firmware.
 
-Status: works, off by default. Since 2026-10-20 it is a function of the
-RADIO list ([radio-range-test.md](radio-range-test.md)), for now only in
-the SimpliciTI set (`make config`: RADIO, "Over TI's SimpliciTI",
-RADIO_SYNC); over the radio flashing protocol it follows. It also sends
-the event list (checked on the watch). SimpliciTI takes about 7.7 KB;
-SYNC alone with EVENT, RLOG and the user's other modules fills 99.6 % of
-the flash. The time is set on every radio flashing anyway
+Status: works, off by default (`make config`: RADIO, RADIO_SYNC). Since
+2026-10-20 it is a function of the RADIO list
+([radio-range-test.md](radio-range-test.md)), over the protocol of the
+whole set: since 2026-10-21 also over the radio flashing protocol
+(default), with the event list: 11 events, the commit and the time in one
+session in well under a second (over SimpliciTI the watch asks every
+0.1–0.5 s). Flash with the user's other modules (EVENT, LEVEL, RLOG):
+WBSL with SYNC and RANGE 82.6 %; SimpliciTI (about 7.7 KB) with SYNC
+alone 99.6 %. The time is set on every radio flashing anyway
 ([time-on-flash.md](time-on-flash.md)), and since
 [boot-after-reset.md](boot-after-reset.md) it survives resets.
 
@@ -19,15 +21,18 @@ the flash. The time is set on every radio flashing anyway
 1. On the computer: `python3 contrib/ChronosTool.py sync [events.txt]`
    (the dongle's serial port needs access rights, as for
    `make radio-install`).
-2. On the watch: RADIO, SYNC in line 2, **#**. Line 1 shows `LINK` while
-   it links to the dongle (up to 30 s), then `WAIT`, then `DONE` in line
-   2 with the new time set. The script prints `Watch time set: …`, the
-   time the watch confirmed.
+2. On the watch: RADIO, SYNC in line 2, **#**. SimpliciTI: line 1 shows
+   `LINK` while it links to the dongle (up to 30 s), then `WAIT`. WBSL:
+   `WAIT` / ` FIND` while the watch looks for the dongle (every second),
+   `RECV` once the session starts. Then `EV  1` … for the events and
+   `DONE` in line 2 with the new time set. The script prints
+   `Watch time set: …`.
 3. ✱ goes back to the clock (any time).
 
-Messages: `FAIL` (line 1) no link to the dongle within 30 s (script not
-running, dongle not plugged in); `CMD FAIL` linked, but no command within
-60 s. The broadcast arcs blink while the radio is on.
+Messages: `FAIL` (line 1, SimpliciTI) no link to the dongle within 30 s
+(script not running, dongle not plugged in); `CMD FAIL` no command within
+60 s; ` FAIL` in line 2 (WBSL) the watch did not take a command, the
+script names it. The broadcast arcs blink while the radio is on.
 
 The radio is on only from # until `DONE` (or until ✱); afterwards it is
 powered down as at boot, the arcs stop blinking and # starts a new
@@ -66,6 +71,24 @@ first it was answered "items missing", the script stopped before the
 time and the watch kept waiting (found on the first try, 2026-10-20).
 
 ## How it works
+
+The commands (SET_WATCH, EV_ITEM, EV_COMMIT) are the same bytes on both
+protocols and handled by the same code in `modules/sync.c`; only the way
+they come differs.
+
+Radio flashing protocol (`drivers/wbsl.c`): the watch sends a
+discovery every quiet second; `ChronosTool.py sync` starts one WBSL
+session, sends the header with the number of commands once the watch
+answered, then each command as one burst (type 2) as soon as the last
+one was acknowledged, the time last (filled in right before it goes).
+The watch acknowledges each packet from the radio interrupt; a command
+it cannot take is not acknowledged, the dongle gives up after ~2 s
+(status 128) and the script reports which one. The header is 5 bytes
+long (found with an on-screen diagnostic, 2026-10-21; the first try
+expected 4 and ignored it). The count's low byte is kept from 1: the
+watch tells the discovery answer by `[3]` = 1.
+
+SimpliciTI:
 
 - TI's SimpliciTI stack (`simpliciti/`, restored from the old
   openchronos, end device, one connection) is built only for the

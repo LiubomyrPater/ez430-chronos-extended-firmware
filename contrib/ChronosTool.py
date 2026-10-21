@@ -673,6 +673,73 @@ class CBM:
                     break
         self.wbsl_stop()
 
+    def wbsl_sync( self, events=None, timeout=90.0 ):
+        """RADIO > SYNC of the watch, WBSL set: one radio flashing session
+        whose packets are the sync commands (the same bytes as over
+        SimpliciTI, modules/sync.c): the event items and the commit if a
+        file is given, then the time, filled in right before it goes. The
+        dongle sends them as fast as the watch acknowledges (it ends a
+        session after a pause). A command the watch does not take is not
+        acknowledged: the dongle repeats it, then gives up."""
+        cmds = []
+        if events:
+            items, list_id = self._event_payloads( events )
+            print( "%d events from %s" % ( len( items ), events ) )
+            cmds = [ bytes( p[:14] ) for p in items ]
+            cmds.append( bytes( [ 0x11, len( items ), list_id >> 8, list_id & 0xff ] ) )
+        cmds.append( None )         # the time, filled in when it goes
+        names = [ "event %d/%d" % ( i + 1, len( cmds ) - 2 ) for i in range( len( cmds ) - 2 ) ]
+        names += [ "event list", "time" ] if events else [ "time" ]
+
+        self.wbsl_start()
+        print("Open RADIO > SYNC on the watch and press # (waiting up to %d s)..." % timeout)
+        start = time.time()
+        sent = 0                    # commands handed to the dongle
+        last = None
+        while True:
+            status = self.wbsl_getpacketstatus()[0]
+            now = time.time()
+            if status == 4:         # WBSL_WAITFORSIZE: the watch answered
+                # the watch would read a header with low byte 1 as the
+                # discovery answer; one more than sent is fine, the watch
+                # is done with the time and the script stops the session
+                n = len( cmds ) + ( 1 if len( cmds ) & 0xff == 1 else 0 )
+                self.sendcmd( 0x47, [ 0x00, n & 0xff, n >> 8 ] )
+                print( "watch found" )
+            elif status == 8:       # WBSL_WAITFORDATA: the last one acknowledged
+                if sent:
+                    print( "  %s" % names[sent - 1] )
+                if sent == len( cmds ):
+                    break
+                c = cmds[sent]
+                if c is None:
+                    t = datetime.datetime.fromtimestamp( time.time() + 0.05 )
+                    c = bytes( [ 0x03, t.hour | 0x80, t.minute, t.second,
+                                 t.year >> 8, t.year & 0xff, t.month, t.day ] )
+                    last = t
+                self.sendburst( CBMburst( 0x02, c ) )
+                sent += 1
+            elif status in ( 1, 2 ):    # disabled / processing
+                if not sent and now - start > timeout:
+                    print( "No answer from the watch." )
+                    self.wbsl_stop()
+                    return
+                time.sleep( 0.005 )
+            else:
+                # session over: after the last command fine, but 128 means
+                # the dongle gave up on a command the watch did not take
+                if sent == len( cmds ) and status != 128:
+                    print( "  %s" % names[sent - 1] )
+                    break
+                print( "The watch did not take the %s (dongle status %d)." % (
+                    names[sent - 1] if sent else "session", status ) )
+                self.wbsl_stop()
+                return
+        self.wbsl_stop()
+        if events:
+            print( "Event list stored (%d events)." % ( len( cmds ) - 2 ) )
+        print( "Watch time set: %s" % last.strftime( "%Y-%m-%d %H:%M:%S" ) )
+
     def wbsl_test( self, size ):
         "Test burst for WBSL > RECV on the watch (modules/wbsltest.c)"
         payload = bytearray( ( i * 7 + 3 ) & 0xff for i in range( size ) )
@@ -986,7 +1053,7 @@ usage = """
 
        radio functions of the watch (RADIO), over the protocol of the
        watch firmware (-P, default taken from config.h):
-       %prog [options] sync [events.txt]          RADIO > SYNC (SimpliciTI)
+       %prog [options] sync [events.txt]          RADIO > SYNC
        %prog [options] range [seconds]            RADIO > RANGE (seconds
                                                   between packets, WBSL)
        %prog [options] keys [UP DOWN NUM]         RADIO > KEYS (SimpliciTI),
@@ -1064,7 +1131,6 @@ if command == "rfbsl":
     bm = CBM( opt.device )
     bm.wbsl_download( file )
 elif command == "sync":
-    need_smpl( "sync" )
     events = None
     temp = 0
     alt = 0
@@ -1079,9 +1145,11 @@ elif command == "sync":
         if len(args) == 3 and args[2].isdigit():
             alt = int(args[2])
     bm = CBM( opt.device )
-    bm.spl_sync(celsius=temp, meters=alt, events=events)
+    if radio_protocol() == "smpl":
+        bm.spl_sync(celsius=temp, meters=alt, events=events)
+    else:
+        bm.wbsl_sync( events )
 elif command == "prg":
-    need_smpl( "prg (sync after flashing)" )
     if len( args ) < 2:
             print("ERROR: prg requires file name as argument", file=sys.stderr)
             sys.exit( 5 )
@@ -1097,7 +1165,10 @@ elif command == "prg":
         alt = int(args[3])
     bm = CBM( opt.device )
     bm.wbsl_download( file )
-    bm.spl_sync(celsius=temp, meters=alt)
+    if radio_protocol() == "smpl":
+        bm.spl_sync(celsius=temp, meters=alt)
+    else:
+        bm.wbsl_sync()
 elif command == "range":
     bm = CBM( opt.device )
     if radio_protocol() == "smpl":
