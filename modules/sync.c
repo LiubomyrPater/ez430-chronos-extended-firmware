@@ -44,15 +44,17 @@
 
 #include "config.h"
 #include "modules/radio.h"
-#ifdef RADIO_SYNC
+#if defined(RADIO_SYNC) || defined(RADIO_PAGE)
 
 #include "messagebus.h"
+#include "menu.h"
+#include "drivers/buzzer.h"
 
 #include "drivers/display.h"
 #include "drivers/rtca.h"
+#include "drivers/timer.h"
 
 #ifdef RADIO_SET_SMPL
-#include "drivers/timer.h"
 #include "drivers/rflink.h"
 #include "bsp.h"
 #include "mrfi.h"
@@ -70,16 +72,23 @@
               [6] hour, [7] min, [8..12] text, [13] melody
    EV_COMMIT: [1] count, [2..3] list id; all items 0..count-1 must have
               come, count 0 goes back to the built-in list
-   END:       the session is over without the time (SimpliciTI) */
+   END:       the session is over without the time (SimpliciTI)
+   TEXT:      [1] offset, [2] total length (up to PAGE_MAX), [3..18] up
+              to 16 characters of a pager message, in order */
 #define CMD_SET_WATCH   0x03
 #define CMD_EV_ITEM     0x10
 #define CMD_EV_COMMIT   0x11
 #define CMD_END         0x12
+#define CMD_TEXT        0x13
 
-#define IDLE_SEC        60      /* give up without a command */
+#define IDLE_SEC        60      /* SYNC: give up without a command */
+#define IDLE_PAGE       5       /* PAGE: nothing for the watch */
 
-static volatile uint8_t done;   /* 1: time set, 2: END, 3: failed */
+/* 1: time set, 2: END, 3: failed, 4: a pager message came */
+static volatile uint8_t done;
 static uint8_t idle;
+static uint8_t paging;          /* the session is PAGE's, not SYNC's */
+static uint8_t quiet;           /* background check: nothing shown */
 
 /* ------------------------- commands (shared) ------------------------ */
 
@@ -131,7 +140,8 @@ static uint8_t ev_item(const uint8_t *d)
     e->text[5] = 0;
     e->melody = d[13];
     ev_got[i >> 3] |= 1 << (i & 7);
-    _printf(0, LCD_SEG_L2_4_0, "EV%3u", i + 1);
+    if (!quiet)
+        _printf(0, LCD_SEG_L2_4_0, "EV%3u", i + 1);
     return 0;
 }
 
@@ -150,15 +160,142 @@ static uint8_t ev_commit(const uint8_t *d)
     event_store_list(ev_buf, n, (d[2] << 8) | d[3]);
     ev_stored = n;
     memset(ev_got, 0, sizeof(ev_got));
-    _printf(0, LCD_SEG_L1_3_0, "EV%2u", n);
+    if (!quiet)
+        _printf(0, LCD_SEG_L1_3_0, "EV%2u", n);
     return 0;
 }
 #endif
+
+/* ------------------------------ PAGE ------------------------------- */
+
+#ifdef RADIO_PAGE
+#define PAGE_MAX        32
+#define PAGE_EVERY      5       /* minutes between background checks */
+#define SCROLL_TICKS    7       /* 20 Hz ticks per character */
+
+static char msg[PAGE_MAX + 1];  /* the last message */
+static uint8_t msg_len;
+static uint8_t msg_new;         /* not read yet */
+static char rx[PAGE_MAX];       /* a message coming */
+static uint8_t rx_have;
+static uint8_t text_done;       /* a message has come complete */
+static uint8_t view_pos, view_tick, viewing;
+static note page_beep[6] = {0x1931, 0x1900, 0x1931, 0x1900, 0x1931, 0x000F};
+
+void clock_icons_changed(void);
+
+/* 0 = taken */
+static uint8_t page_text(const uint8_t *d)
+{
+    uint8_t off = d[1], tot = d[2], n;
+
+    if (!tot || tot > PAGE_MAX || off >= tot)
+        return 1;
+    if (!off)
+        rx_have = 0;                /* a new message */
+    if (off < rx_have)
+        return 0;                   /* a repeat (the ack got lost) */
+    if (off != rx_have)
+        return 1;
+    n = tot - off;
+    if (n > 16)
+        n = 16;
+    memcpy(rx + off, d + 3, n);
+    rx_have = off + n;
+    if (rx_have == tot) {
+        memcpy(msg, rx, tot);
+        msg[tot] = 0;
+        msg_len = tot;
+        msg_new = 1;
+        text_done = 1;
+        clock_icons_changed();
+    }
+    return 0;
+}
+
+/* line 2: five characters of the message from view_pos on */
+static void view_draw(void)
+{
+    char w[6];
+    uint8_t i, k;
+
+    for (i = 0; i < 5; i++) {
+        k = view_pos + i;
+        w[i] = k < msg_len ? msg[k] : ' ';
+    }
+    w[5] = 0;
+    display_chars(0, LCD_SEG_L2_4_0, w, SEG_SET);
+}
+
+static void view_scroll(enum sys_message m)
+{
+    if (++view_tick < SCROLL_TICKS)
+        return;
+    view_tick = 0;
+    if (++view_pos > msg_len)       /* one blank window between rounds */
+        view_pos = 0;
+    view_draw();
+}
+
+static void page_hide(void)
+{
+    if (!viewing)
+        return;
+    viewing = 0;
+    sys_messagebus_unregister_all(&view_scroll);
+    stop_timer0_20hz();
+}
+
+/* PAGE chosen in RADIO: line 1 NEW / OLD / ---- (MSG read as "n59" on
+   the LCD), line 2 the message, scrolling when longer than 5 characters */
+static void page_show(void)
+{
+    page_hide();
+    display_chars(0, LCD_SEG_L1_3_0,
+                  msg_len ? (msg_new ? " NEW" : " OLD") : "----", SEG_SET);
+    if (!msg_len)
+        return;                     /* line 2 keeps "PAGE" */
+    view_pos = 0;
+    view_tick = 0;
+    view_draw();
+    if (msg_len > 5) {
+        viewing = 1;
+        sys_messagebus_register(&view_scroll, SYS_MSG_TIMER_20HZ);
+        start_timer0_20hz();
+    }
+}
+
+/* #: a new message is read; else check now (0) */
+static uint8_t page_idle_num(void)
+{
+    if (!msg_new)
+        return 0;
+    msg_new = 0;
+    buzzer_off();
+    page_show();
+    clock_icons_changed();
+    return 1;
+}
+
+/* a PAGE session is over: the message, or NONE when nothing came */
+static void page_end(void)
+{
+    radio_fn_end(NULL, NULL);
+    page_show();
+    if (done == 4)
+        buzzer_play_light(page_beep);
+    else
+        display_chars(0, LCD_SEG_L1_3_0, "NONE", SEG_SET);
+}
+#endif /* RADIO_PAGE */
 
 static void reset(void)
 {
     done = 0;
     idle = 0;
+#ifdef RADIO_PAGE
+    text_done = 0;
+#endif
 #ifdef CONFIG_MOD_EVENT
     ev_stored = 0xFF;
     memset(ev_got, 0, sizeof(ev_got));
@@ -246,6 +383,13 @@ static void poll(enum sys_message msg)
             ack(CMD_EV_COMMIT, d[1], ev_commit(d));
             break;
 #endif
+#ifdef RADIO_PAGE
+        case CMD_TEXT:
+            ack(CMD_TEXT, d[1], page_text(d));
+            if (text_done)
+                done = 4;
+            break;
+#endif
         default:
             break;
         }
@@ -258,6 +402,12 @@ static void poll(enum sys_message msg)
     SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_SLEEP, 0);
 
     /* done: radio off right away, nothing more to wait for */
+#ifdef RADIO_PAGE
+    if (done == 4 || (done && paging)) {
+        page_end();
+        return;
+    }
+#endif
     if (done)
         radio_fn_end(NULL, done == 2 ? "  END" : " DONE");
 }
@@ -267,9 +417,7 @@ static void sync_start(void)
     reset();
     fast = 0;
     display_chars(0, LCD_SEG_L1_3_0, "WAIT", SEG_SET);
-    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
+    radio_anim_step();
     sys_messagebus_register(&poll, SYS_MSG_TIMER_PROG);
     timer0_create_prog_timer(POLL_MS);
 }
@@ -277,7 +425,17 @@ static void sync_start(void)
 static void sync_second(void)
 {
     /* linked, but no command from the computer */
-    if (!done && ++idle == IDLE_SEC)
+    if (done)
+        return;
+    radio_anim_step();
+#ifdef RADIO_PAGE
+    if (paging) {
+        if (++idle == IDLE_PAGE * 2)
+            page_end();
+        return;
+    }
+#endif
+    if (++idle == IDLE_SEC)
         radio_fn_end("CMD ", " FAIL");
 }
 
@@ -306,6 +464,10 @@ static uint8_t command(const uint8_t *d)
         return ev_item(d);
     case CMD_EV_COMMIT:
         return ev_commit(d);
+#endif
+#ifdef RADIO_PAGE
+    case CMD_TEXT:
+        return page_text(d);
 #endif
     default:
         return 1;
@@ -337,7 +499,8 @@ static void ws_packet(uint8_t r)
     if (wbsl_buf[0] < 6) {          /* header: [3..4] number of commands */
         ws_next = 0;
         wbsl_ack(1, 0x7FFF);
-        display_chars(0, LCD_SEG_L1_3_0, "RECV", SEG_SET);
+        if (!quiet)
+            display_chars(0, LCD_SEG_L1_3_0, "RECV", SEG_SET);
         return;
     }
     num = (uint16_t)wbsl_buf[3] << 8 | wbsl_buf[4];
@@ -354,6 +517,10 @@ static void ws_packet(uint8_t r)
     ws_next++;
     if (wbsl_buf[6] == CMD_SET_WATCH)
         done = 1;                   /* the time comes last */
+#ifdef RADIO_PAGE
+    if (text_done)
+        done = 4;                   /* a message is one session */
+#endif
 }
 
 static void sync_start(void)
@@ -363,15 +530,19 @@ static void sync_start(void)
     ws_heard = 0;
     display_chars(0, LCD_SEG_L1_3_0, "WAIT", SEG_SET);
     display_chars(0, LCD_SEG_L2_4_0, " FIND", SEG_SET);
-    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
+    radio_anim_step();
     wbsl_listen(&ws_packet);
     wbsl_discover();
 }
 
 static void sync_second(void)
 {
+#ifdef RADIO_PAGE
+    if (paging && (done || idle >= IDLE_PAGE)) {
+        page_end();
+        return;
+    }
+#endif
     if (done == 1) {
         radio_fn_end(NULL, " DONE");
         return;
@@ -380,6 +551,7 @@ static void sync_second(void)
         radio_fn_end(NULL, " FAIL");
         return;
     }
+    radio_anim_step();
     if (ws_heard) {
         ws_heard = 0;
         idle = 0;
@@ -398,8 +570,124 @@ static void sync_second(void)
 
 #endif /* RADIO_SET_WBSL */
 
-const struct radio_fn radio_fn_sync = {
-    "SYNC", &sync_start, &sync_second, NULL, NULL, NULL, sync_stop
-};
+#ifdef RADIO_SYNC
+static void sync_fn_start(void)
+{
+    paging = 0;
+    sync_start();
+}
 
-#endif /* RADIO_SYNC */
+const struct radio_fn radio_fn_sync = {
+    "SYNC", &sync_fn_start, &sync_second, NULL, NULL, NULL, sync_stop
+};
+#endif
+
+#ifdef RADIO_PAGE
+static void page_start(void)
+{
+    page_hide();
+    paging = 1;
+    sync_start();
+}
+
+/* ------------------------ background check -------------------------- */
+
+#ifdef RADIO_SET_WBSL
+
+#define BG_QUIET        3       /* seconds without a packet: over */
+
+uint8_t radio_bg;
+static uint8_t bg_on = 1, bg_min;
+
+static void bg_second(enum sys_message m);
+
+static void bg_end(void)
+{
+    sys_messagebus_unregister_all(&bg_second);
+    wbsl_close();
+    quiet = 0;
+    radio_bg = 0;
+    if (done == 4)
+        radio_page_alert();
+}
+
+static void bg_second(enum sys_message m)
+{
+    if (done) {
+        bg_end();
+        return;
+    }
+    if (ws_heard) {
+        ws_heard = 0;
+        idle = 0;
+        return;
+    }
+    if (++idle >= BG_QUIET)
+        bg_end();
+}
+
+/* every PAGE_EVERY minutes: one discovery, ~0.1 s listening; a session
+   only when the dongle answers (the computer holds a message) */
+static void bg_minute(enum sys_message m)
+{
+    if (!bg_on || ++bg_min < PAGE_EVERY)
+        return;
+    bg_min = 0;
+    if (radio_busy() || !wbsl_open())
+        return;
+    wbsl_discover();
+    if (wbsl_receive(100) != 1 || !wbsl_is_answer()) {
+        wbsl_close();
+        return;
+    }
+    radio_bg = 1;
+    quiet = 1;
+    paging = 1;
+    reset();
+    ws_found = 1;
+    ws_heard = 1;
+    wbsl_listen(&ws_packet);
+    sys_messagebus_register(&bg_second, SYS_MSG_RTC_SECOND);
+}
+
+/* long #: background check on / off */
+static void page_lnum(void)
+{
+    bg_on = !bg_on;
+    bg_min = 0;
+    display_chars(0, LCD_SEG_L1_3_0, bg_on ? " ON " : " OFF", SEG_SET);
+    clock_icons_changed();
+}
+
+void radio_page_init(void)
+{
+    sys_messagebus_register(&bg_minute, SYS_MSG_RTC_MINUTE);
+}
+
+#define PAGE_LNUM &page_lnum
+#define BG_ON bg_on
+#else
+uint8_t radio_bg;
+
+void radio_page_init(void)
+{
+}
+
+#define PAGE_LNUM NULL
+#define BG_ON 0
+#endif /* RADIO_SET_WBSL */
+
+/* the clock's pager icon (first arc): 2 a message not read yet
+   (blinking), 1 the background check is on, 0 off */
+uint8_t radio_page_icon(void)
+{
+    return msg_new ? 2 : BG_ON;
+}
+
+const struct radio_fn radio_fn_page = {
+    "PAGE", &page_start, &sync_second, NULL, NULL, NULL, sync_stop,
+    &page_show, &page_hide, &page_idle_num, PAGE_LNUM
+};
+#endif /* RADIO_PAGE */
+
+#endif /* RADIO_SYNC || RADIO_PAGE */

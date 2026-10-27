@@ -32,6 +32,7 @@
 #include "drivers/display.h"
 #include "drivers/battery.h"
 #include "drivers/buzzer.h"
+#include "modules/radio.h"
 
 #ifdef CONFIG_MOD_CLOCK_MONTH_FIRST
     #define MONTH_SEGMENT   (LCD_SEG_L2_4_3)
@@ -62,8 +63,56 @@ static uint8_t edit_from_set;
 static void clock_battery_symbol(void);
 #endif
 
+#ifdef RADIO_PAGE
+/* pager (user's design): while the background check is on the arcs grow
+   one per second, the largest first, the others staying on, then all off
+   and again; a message not read: all three blink */
+#define ARC_BIG     LCD_ICON_BEEPER3
+#define ARC_MID     LCD_ICON_BEEPER2
+#define ARC_SMALL   LCD_ICON_BEEPER1
+static uint8_t arc_step;
+
+static void page_arcs(void)
+{
+    uint8_t p = edit_from_set ? 0 : radio_page_icon(), scr, n = 0;
+    enum display_segstate blink = BLINK_OFF;
+
+    if (p == 2) {
+        n = 3;
+        blink = BLINK_ON;
+    } else if (p == 1) {
+        n = arc_step;               /* 0, 1, 2, 3 */
+    }
+    for (scr = 0; scr < SCREEN_SETUP; scr++) {
+        display_symbol(scr, ARC_BIG, (n >= 1 ? SEG_ON : SEG_OFF) | blink);
+        display_symbol(scr, ARC_MID, (n >= 2 ? SEG_ON : SEG_OFF) | blink);
+        display_symbol(scr, ARC_SMALL, (n >= 3 ? SEG_ON : SEG_OFF) | blink);
+    }
+}
+#endif
+
+#ifdef CONFIG_MOD_EVENT
+/* heart before an event: blinking by software, slower than the LCD's
+   own blinking */
+static uint8_t heart_slow, heart_phase;
+#endif
+
 static void clock_event(enum sys_message msg)
 {
+#ifdef CONFIG_MOD_EVENT
+    if ((msg & SYS_MSG_RTC_SECOND) && heart_slow && !edit_from_set) {
+        heart_phase = !heart_phase;
+        display_symbol(0, LCD_ICON_HEART,
+                       (heart_phase ? SEG_ON : SEG_OFF) | BLINK_OFF);
+    }
+#endif
+#ifdef RADIO_PAGE
+    if (msg & SYS_MSG_RTC_SECOND) {
+        arc_step = (arc_step + 1) & 3;
+        if (radio_page_icon() == 1)
+            page_arcs();
+    }
+#endif
 #ifdef CONFIG_BATTERY_MONITOR
     /* the battery is measured every minute */
     if (msg & SYS_MSG_RTC_MINUTE)
@@ -448,11 +497,16 @@ static void clock_icons(void)
 
         if (h == 1)
             st = SEG_ON | BLINK_OFF;
-        else if (h == 2)
-            st = SEG_ON | BLINK_ON;
+        else if (h == 2)            /* slow: 1 s on, 1 s off (user) */
+            st = (heart_phase ? SEG_ON : SEG_OFF) | BLINK_OFF;
+        heart_slow = h == 2;
     }
     for (scr = 0; scr < SCREEN_SETUP; scr++)
         display_symbol(scr, LCD_ICON_HEART, st);
+#endif
+
+#ifdef RADIO_PAGE
+    page_arcs();
 #endif
 }
 
@@ -507,6 +561,11 @@ static void clock_deactivated()
     display_symbol(0, LCD_ICON_ALARM, SEG_OFF | BLINK_OFF);
 #ifdef CONFIG_MOD_EVENT
     display_symbol(0, LCD_ICON_HEART, SEG_OFF | BLINK_OFF);
+#endif
+#ifdef RADIO_PAGE
+    display_symbol(0, LCD_ICON_BEEPER1, SEG_OFF | BLINK_OFF);
+    display_symbol(0, LCD_ICON_BEEPER2, SEG_OFF | BLINK_OFF);
+    display_symbol(0, LCD_ICON_BEEPER3, SEG_OFF | BLINK_OFF);
 #endif
 #ifdef CONFIG_BATTERY_MONITOR
     display_symbol(0, LCD_SYMB_BATTERY, SEG_OFF | BLINK_OFF);

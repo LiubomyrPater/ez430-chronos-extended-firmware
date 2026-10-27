@@ -74,6 +74,7 @@ uint8_t rflink_open(uint8_t tries)
         }
         NWK_DELAY(1000);
         wdt_poll();
+        radio_anim_step();          /* the arcs while linking */
     }
     rflink_close();
     return 0;

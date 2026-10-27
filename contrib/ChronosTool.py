@@ -740,6 +740,99 @@ class CBM:
             print( "Event list stored (%d events)." % ( len( cmds ) - 2 ) )
         print( "Watch time set: %s" % last.strftime( "%Y-%m-%d %H:%M:%S" ) )
 
+    @staticmethod
+    def _page_chunks( text ):
+        """A pager message as TEXT commands (modules/sync.c): [0x13,
+        offset, total length, up to 16 characters]. The watch shows A-Z,
+        0-9, - = ? and blanks: lower case is raised, the rest blank."""
+        ok = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=? "
+        t = "".join( c if c in ok else " " for c in text.upper() ).strip()[:32]
+        if not t:
+            return []
+        return [ bytes( [ 0x13, i, len( t ) ] ) + t[i:i + 16].encode()
+                 for i in range( 0, len( t ), 16 ) ]
+
+    def wbsl_page( self, chunks, still_wanted ):
+        """One pager message over WBSL: the dongle waits for the watch's
+        check (RADIO > PAGE #, or its background check every 5 minutes),
+        then the chunks go as one session. still_wanted() is asked while
+        waiting (the message may be withdrawn). True when the watch has it."""
+        while still_wanted():
+            self.wbsl_start()
+            sent = 0
+            while still_wanted():
+                status = self.wbsl_getpacketstatus()[0]
+                if status == 4:     # the watch answered: header
+                    n = len( chunks ) + ( 1 if len( chunks ) == 1 else 0 )
+                    self.sendcmd( 0x47, [ 0x00, n & 0xff, n >> 8 ] )
+                elif status == 8:   # the last one acknowledged
+                    if sent == len( chunks ):
+                        self.wbsl_stop()
+                        return True
+                    self.sendburst( CBMburst( 0x02, chunks[sent] ) )
+                    sent += 1
+                elif status in ( 1, 2 ):
+                    time.sleep( 0.01 if sent else 0.1 )
+                else:
+                    if sent == len( chunks ) and status != 128:
+                        self.wbsl_stop()
+                        return True
+                    break           # over or given up: wait again
+            self.wbsl_stop()
+            time.sleep( 0.3 )
+        return False
+
+    def spl_page( self, chunks, still_wanted ):
+        """One pager message over SimpliciTI (sync mode): each chunk is
+        queued until the watch confirms it (RADIO > PAGE #)."""
+        self.spl_start()
+        time.sleep( 0.2 )
+        self.sync_start()
+        for c in chunks:
+            p = bytearray( 0x13 )
+            p[:len( c )] = c
+            ok = None
+            while ok is None and still_wanted():
+                ok = self._sync_ack( p, lambda r: len( r ) >= 5 and r[0] == 0x03
+                                     and r[1] == 0x7e and r[2] == 0x13 and r[3] == c[1], 30 )
+            if ok is None or ok[4]:
+                self.spl_stop()
+                return False
+        self.spl_stop()
+        return True
+
+    def page_watch( self, path, log, protocol ):
+        """Pager: watch the file; a message written into it is held until
+        the watch takes it, then the file is emptied and the message added
+        to the log. Any program may write into the file."""
+        print( "Watching %s for pager messages (log %s). Ctrl+C stops." % ( path, log ) )
+        def read():
+            try:
+                with open( path ) as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        try:
+            while True:
+                text = read()
+                chunks = self._page_chunks( text )
+                if not chunks:
+                    time.sleep( 1 )
+                    continue
+                shown = b"".join( c[3:] for c in chunks ).decode()
+                print( "%s  waiting for the watch: %s" % ( time.strftime( "%H:%M:%S" ), shown ) )
+                send = self.spl_page if protocol == "smpl" else self.wbsl_page
+                if send( chunks, lambda: read() == text ):
+                    with open( path, "w" ):
+                        pass
+                    with open( log, "a" ) as f:
+                        f.write( "%s  %s\n" % ( time.strftime( "%Y-%m-%d %H:%M:%S" ), shown ) )
+                    print( "%s  delivered" % time.strftime( "%H:%M:%S" ) )
+                else:
+                    print( "%s  withdrawn or not taken" % time.strftime( "%H:%M:%S" ) )
+        except KeyboardInterrupt:
+            print()
+
     def wbsl_test( self, size ):
         "Test burst for WBSL > RECV on the watch (modules/wbsltest.c)"
         payload = bytearray( ( i * 7 + 3 ) & 0xff for i in range( size ) )
@@ -1045,7 +1138,7 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|prg|sync|range|keys|accel|wbsltest [<arguments> ...]
+       %prog [options] rfbsl|prg|sync|page|range|keys|accel|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
        prg   = rfbsl followed by sync
@@ -1056,6 +1149,10 @@ usage = """
        %prog [options] sync [events.txt]          RADIO > SYNC
        %prog [options] range [seconds]            RADIO > RANGE (seconds
                                                   between packets, WBSL)
+       %prog [options] page [file]                RADIO > PAGE: sends what is
+                                                  written into the file
+                                                  (default page.txt next to
+                                                  config.h, log page.log)
        %prog [options] keys [UP DOWN NUM]         RADIO > KEYS (SimpliciTI),
                                                   xdotool key names, default
                                                   Prior Next F5
@@ -1175,6 +1272,14 @@ elif command == "range":
         bm.spl_range()
     else:
         bm.wbsl_range( float( args[1] ) if len( args ) >= 2 else 0.1 )
+elif command == "page":
+    root = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), ".." )
+    path = args[1] if len( args ) >= 2 else os.path.join( root, "page.txt" )
+    log = os.path.splitext( path )[0] + ".log"
+    if not os.path.exists( path ):
+        open( path, "w" ).close()
+    bm = CBM( opt.device )
+    bm.page_watch( path, log, radio_protocol() )
 elif command == "keys":
     need_smpl( "keys" )
     keys = args[1:4] if len( args ) >= 4 else [ "Prior", "Next", "F5" ]

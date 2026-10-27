@@ -82,6 +82,22 @@ static uint16_t run_sec;            /* seconds since the last button */
 static void show_list(const char *l1);
 static void radio_second_cb(enum sys_message msg);
 
+uint8_t radio_anim_rev;
+static uint8_t anim_n;
+
+void radio_anim_step(void)
+{
+    uint8_t n = anim_n = (anim_n + 1) & 3;
+
+    if (radio_anim_rev) {
+        display_symbol(0, LCD_ICON_BEEPER3, (n >= 1 ? SEG_ON : SEG_OFF) | BLINK_OFF);
+        display_symbol(0, LCD_ICON_BEEPER2, (n >= 2 ? SEG_ON : SEG_OFF) | BLINK_OFF);
+        display_symbol(0, LCD_ICON_BEEPER1, (n >= 3 ? SEG_ON : SEG_OFF) | BLINK_OFF);
+    } else {
+        radio_arcs(n);
+    }
+}
+
 void radio_arcs(uint8_t n)
 {
     display_symbol(0, LCD_ICON_BEEPER1, (n >= 1 ? SEG_ON : SEG_OFF) | BLINK_OFF);
@@ -97,9 +113,8 @@ static uint8_t link_open(void)
     uint8_t ok;
 
     show_list("LINK");
-    display_symbol(0, LCD_ICON_BEEPER1, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER2, SEG_ON | BLINK_ON);
-    display_symbol(0, LCD_ICON_BEEPER3, SEG_ON | BLINK_ON);
+    anim_n = 0;
+    radio_anim_step();              /* rflink_open() steps every second */
     ok = rflink_open(LINK_TRIES);
     radio_arcs(0);
     return ok;
@@ -271,6 +286,7 @@ static void range_second(void)
 
     wr_got = 0;
     if (!wr_found) {
+        radio_anim_step();
         wbsl_discover();
         return;
     }
@@ -317,7 +333,7 @@ static void keys_start(void)
 {
     key_seq = 0;
     display_chars(0, LCD_SEG_L1_3_0, "    ", SEG_SET);
-    radio_arcs(3);
+    radio_anim_step();
     SMPL_Ioctl(IOCTL_OBJ_RADIO, IOCTL_ACT_RADIO_SLEEP, 0);
 }
 
@@ -337,20 +353,25 @@ static void keys_down(void)
 }
 
 static const struct radio_fn radio_fn_keys = {
-    "KEYS", &keys_start, NULL, &keys_num, &keys_up, &keys_down, NULL
+    "KEYS", &keys_start, &radio_anim_step, &keys_num, &keys_up, &keys_down,
+    NULL
 };
 
 #endif /* RADIO_KEYS */
 
 /* ------------------------------ list ------------------------------- */
 
-#if !defined(RADIO_SYNC) && !defined(RADIO_RANGE) && !defined(RADIO_KEYS)
+#if !defined(RADIO_SYNC) && !defined(RADIO_RANGE) && !defined(RADIO_KEYS) \
+    && !defined(RADIO_PAGE)
 #error "RADIO without any function: switch one on in make config"
 #endif
 
 static const struct radio_fn *const fns[] = {
 #ifdef RADIO_SYNC
     &radio_fn_sync,
+#endif
+#ifdef RADIO_PAGE
+    &radio_fn_page,
 #endif
 #ifdef RADIO_RANGE
     &radio_fn_range,
@@ -361,6 +382,8 @@ static const struct radio_fn *const fns[] = {
 };
 #define FN_COUNT (sizeof(fns) / sizeof(fns[0]))
 
+static struct menu *radio_menu;
+
 static void show_list(const char *l1)
 {
     display_chars(0, LCD_SEG_L1_3_0, l1, SEG_SET);
@@ -368,15 +391,34 @@ static void show_list(const char *l1)
     display_chars(0, LCD_SEG_L2_4_0, fns[sel]->name, SEG_SET);
 }
 
-/* the function stops: radio off */
+/* the chosen function, the radio off: its name and what it shows */
+static void show_idle(void)
+{
+    show_list("    ");
+    if (fns[sel]->show)
+        fns[sel]->show();
+}
+
+static void hide(void)
+{
+    if (fns[sel]->hide)
+        fns[sel]->hide();
+}
+
+uint8_t radio_busy(void)
+{
+    return running || radio_bg;
+}
+
+/* the function stops: radio off (not a background check's) */
 static void stop(void)
 {
-    if (running) {
-        sys_messagebus_unregister_all(&radio_second_cb);
-        running = 0;
-        if (fns[sel]->stop)
-            fns[sel]->stop();
-    }
+    if (!running)
+        return;
+    sys_messagebus_unregister_all(&radio_second_cb);
+    running = 0;
+    if (fns[sel]->stop)
+        fns[sel]->stop();
     link_close();
 }
 
@@ -408,6 +450,17 @@ static void num_pressed(void)
             fns[sel]->num();
         return;
     }
+    if (radio_bg) {
+        display_chars(0, LCD_SEG_L1_3_0, "BUSY", SEG_SET);
+        return;
+    }
+    if (fns[sel]->idle_num && fns[sel]->idle_num())
+        return;
+    hide();
+    anim_n = 0;
+#ifdef RADIO_PAGE
+    radio_anim_rev = fns[sel] == &radio_fn_page;
+#endif
     if (!link_open()) {
         radio_arcs(0);
         show_list("FAIL");
@@ -430,8 +483,9 @@ static void down_pressed(void)
     }
     if (FN_COUNT < 2)
         return;
+    hide();
     sel = (sel + 1) % FN_COUNT;
-    show_list("    ");
+    show_idle();
 }
 
 static void up_pressed(void)
@@ -444,31 +498,81 @@ static void up_pressed(void)
     }
     if (FN_COUNT < 2)
         return;
+    hide();
     sel = (sel + FN_COUNT - 1) % FN_COUNT;
-    show_list("    ");
+    show_idle();
+}
+
+static void lnum_pressed(void)
+{
+    run_sec = 0;
+    if (!running && fns[sel]->lnum)
+        fns[sel]->lnum();
 }
 
 static void radio_activate(void)
 {
     menu_arrows(FN_COUNT > 1);
-    show_list("    ");
+    show_idle();
 }
 
 static void radio_deactivate(void)
 {
     stop();
+    hide();
     radio_arcs(0);
     menu_arrows(0);
     display_clear(0, 1);
     display_clear(0, 2);
 }
 
+#ifdef RADIO_PAGE
+static note page_alert_beep[6] = {0x1931, 0x1900, 0x1931, 0x1900, 0x1931,
+                                  0x000F};
+
+static void alert_retry(enum sys_message msg)
+{
+    if (menu_is_active())
+        return;
+    sys_messagebus_unregister_all(&alert_retry);
+    radio_page_alert();
+}
+
+void radio_page_alert(void)
+{
+    uint8_t i;
+
+    sys_messagebus_unregister_all(&alert_retry);
+    if (menu_is_active()) {         /* again once the menu is closed */
+        sys_messagebus_register(&alert_retry, SYS_MSG_RTC_SECOND);
+        return;
+    }
+    if (running)
+        return;
+    for (i = 0; i < FN_COUNT; i++)
+        if (fns[i] == &radio_fn_page)
+            break;
+    if (menu_current() == radio_menu) {
+        hide();
+        sel = i;
+        radio_activate();
+    } else {
+        sel = i;
+        menu_switch_to(radio_menu);
+    }
+    buzzer_play_light(page_alert_beep);
+}
+#endif
+
 void mod_radio_init(void)
 {
-    menu_set_icon(menu_add_entry("RADIO", &up_pressed, &down_pressed,
-                                 &num_pressed, NULL, NULL, NULL,
-                                 &radio_activate, &radio_deactivate),
-                  LCD_ICON_BEEPER1, 3);
+    radio_menu = menu_add_entry("RADIO", &up_pressed, &down_pressed,
+                                &num_pressed, NULL, &lnum_pressed, NULL,
+                                &radio_activate, &radio_deactivate);
+    menu_set_icon(radio_menu, LCD_ICON_BEEPER1, 3);
+#ifdef RADIO_PAGE
+    radio_page_init();
+#endif
 }
 
 #endif /* CONFIG_MOD_RADIO */

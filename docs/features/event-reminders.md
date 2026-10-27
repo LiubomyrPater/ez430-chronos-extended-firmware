@@ -45,7 +45,8 @@ days before** (default 1, 0 = off).
 ## Heart on the clock screens
 
 - On from midnight while an event of today is not done.
-- Blinking on the days before an event (Remind days before).
+- Blinking on the days before an event (Remind days before), slowly: 1 s
+  on, 1 s off (since 2026-10-27, user; the LCD's own blinking was faster).
 
 ## The EVENT entry
 

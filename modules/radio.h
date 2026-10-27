@@ -43,6 +43,9 @@
 #ifdef CONFIG_MOD_RADIO_RANGE
 #define RADIO_RANGE             /* range test */
 #endif
+#ifdef CONFIG_MOD_RADIO_PAGE
+#define RADIO_PAGE              /* pager: messages from the computer */
+#endif
 #if defined(CONFIG_MOD_RADIO_KEYS) && defined(RADIO_SET_SMPL)
 #define RADIO_KEYS              /* the watch as a key remote for the PC */
 #endif
@@ -57,6 +60,11 @@ struct radio_fn {
     void (*up)(void);
     void (*down)(void);
     void (*stop)(void);         /* before the radio goes off */
+    /* while chosen in the list, the radio off (all may be NULL): */
+    void (*show)(void);         /* draw it (after the name in line 2) */
+    void (*hide)(void);         /* another one is chosen / RADIO left */
+    uint8_t (*idle_num)(void);  /* #: 1 = handled, 0 = start it */
+    void (*lnum)(void);         /* long # */
 };
 
 /* the function ended by itself (done, failed): radio off, the arcs off,
@@ -66,8 +74,28 @@ void radio_fn_end(const char *l1, const char *l2);
 /* arcs ((( as signal bars, 0-3 */
 void radio_arcs(uint8_t n);
 
+/* The arcs mean (user's design, 2026-10-27): all three blinking = a
+   pager message not read (clock screen); growing one per second, then
+   all off = a radio function at work: PAGE from the largest arc, the
+   others from the smallest. One step: */
+void radio_anim_step(void);
+extern uint8_t radio_anim_rev;      /* 1: from the largest (PAGE) */
+
+/* a radio function runs (also a background check, radio_bg) */
+uint8_t radio_busy(void);
+extern uint8_t radio_bg;
+
+/* a new pager message: show RADIO > PAGE with it and beep (once the menu
+   is closed) */
+void radio_page_alert(void);
+
 #ifdef RADIO_SYNC
 extern const struct radio_fn radio_fn_sync;     /* modules/sync.c */
+#endif
+#ifdef RADIO_PAGE
+extern const struct radio_fn radio_fn_page;     /* modules/sync.c */
+void radio_page_init(void);
+uint8_t radio_page_icon(void);
 #endif
 
 #endif

@@ -13,6 +13,7 @@ kit's USB dongle and its stock firmware.
 | Code on the watch | `drivers/wbsl.c`, RADIO with SYNC and RANGE ~3 KB | `simpliciti/` + `drivers/rflink.c`, ~7 KB more |
 | SYNC (time, event list) | yes, one fast session | yes, [radio-time-sync.md](radio-time-sync.md) |
 | RANGE | yes | yes |
+| PAGE (pager) | yes, with a background check every 5 minutes | yes, # only |
 | KEYS | not possible: the computer sees no data from the watch | yes |
 
 Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
@@ -74,6 +75,37 @@ mode) in the dongle's data mode, the script polls `BM_GetData` 20 times a
 second and presses a key for every new sequence number. There is no
 acknowledgement: the script prints each press with its number. Radio
 asleep between presses.
+
+### PAGE (pager, since 2026-10-22)
+
+Messages from the computer, the watch asks for them:
+`ChronosTool.py page [file]` watches a file (default `page.txt` next to
+`config.h`, git-ignored); a message written into it is held until the
+watch takes it, then the file is emptied and the message added to
+`page.log`. Any program can write into the file. Up to 32 characters;
+the watch shows A–Z, 0–9, `- = ?` (lower case raised, the rest blank).
+
+- RADIO > PAGE: line 1 ` NEW` (not read), ` OLD` or `----`, line 2 the
+  message, scrolling when longer than 5 characters. **#** on a new
+  message: read; otherwise: check now (`FIND`, then the message or
+  `NONE`).
+- WBSL: a background check every 5 minutes (one discovery, ~0.1 s of
+  radio; a quiet session only when the computer holds a message).
+  **Long #** in PAGE: ` ON` / ` OFF` (on again after a reset).
+- A new message: the watch opens PAGE and beeps (silent mode: the
+  backlight blinks), once the menu is closed.
+- The text goes as TEXT commands of the sync engine (`modules/sync.c`,
+  0x13: offset, total length, up to 16 characters), on both protocols.
+
+### The arcs `(((` (since 2026-10-27, user's design)
+
+- All three **blinking** on the clock screen: a pager message not read.
+- **Growing** one per second, then all off: a radio function at work —
+  PAGE from the largest arc (on the clock: the background check is on),
+  the others from the smallest (LINK, FIND, waiting in SYNC, KEYS).
+- RANGE with a link: signal bars as above.
+- In the menu the entry RADIO blinks its three arcs like every entry
+  blinks its icon.
 
 ## Checked on the watch
 
