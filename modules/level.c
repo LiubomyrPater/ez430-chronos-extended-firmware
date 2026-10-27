@@ -20,8 +20,8 @@
 **/
 
 /* The watch lies on its back. Line 1: tilt along the 12-6 o'clock axis
-   (sensor Y), line 2: along the 9-3 o'clock axis (sensor X), in mm/m
-   (1 mm/m = 0.057 degrees), with sign.
+   (sensor Y), line 2: along the 9-3 o'clock axis (sensor X, + when 3 is
+   higher), in mm/m (1 mm/m = 0.057 degrees), with sign.
 
    Calibration (long NUM), on any flat surface, as often as needed (e.g.
    after the back cover was off): CAL1 measures, then CAL2 asks to turn the

@@ -12,7 +12,7 @@ The watch lies on its back.
 | Line | Shows |
 |---|---|
 | 1 | tilt along the **12–6 o'clock** axis in mm/m, **+** when 12 o'clock is higher |
-| 2 | tilt along the **9–3 o'clock** axis in mm/m |
+| 2 | tilt along the **9–3 o'clock** axis in mm/m, **+** when 3 o'clock is higher (checked by the user, 2026-10-21) |
 | both `----` | not lying on its back (tilted more than ~45°) |
 
 - 1 mm/m = 1 mm per metre = 0.057°. Shown range ±999 mm/m.
