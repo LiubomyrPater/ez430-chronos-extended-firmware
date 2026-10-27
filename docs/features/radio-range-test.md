@@ -29,10 +29,14 @@ The computer side takes the protocol from `config.h`
 
 ## Usage
 
-1. On the watch: RADIO, the function in line 2 (UP/DOWN, DOWN = next).
-   The radio is off while choosing.
-2. **#** starts it. SimpliciTI: `LINK` while the watch links to the
-   dongle (up to 30 s, the buttons wait), `FAIL` if it could not.
+1. On the watch: RADIO shows the list, the function in line 2
+   (UP/DOWN, DOWN = next). The radio is off while choosing.
+2. **#** enters the function and starts it (INFO: shows its messages
+   first). Inside a function UP/DOWN are its own and never switch to
+   another one (since 2026-10-27, user); **✱** goes back to the clock,
+   RADIO opens at the list again. SimpliciTI: `LINK` while the watch
+   links to the dongle (up to 30 s, the buttons wait), `FAIL` if it
+   could not.
 3. It runs until it is done (SYNC), **✱** (radio off, back to the clock)
    or 10 minutes without a button press (` OFF`). # then starts it again.
 

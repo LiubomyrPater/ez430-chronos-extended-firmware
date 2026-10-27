@@ -442,9 +442,27 @@ static void radio_second_cb(enum sys_message msg)
         fns[sel]->second();
 }
 
+/* the list (UP/DOWN choose, # enters) or inside one function: there
+   UP/DOWN are its own and never switch to another one (user); ✱ leaves
+   to the clock, RADIO opens at the list again */
+static uint8_t entered;
+static uint8_t enter_at_open;       /* radio_activate(): enter at once */
+
+static void enter(void)
+{
+    entered = 1;
+    menu_arrows(0);
+    show_idle();
+}
+
 static void num_pressed(void)
 {
     run_sec = 0;
+    if (!entered) {
+        enter();
+        if (fns[sel]->show)
+            return;                 /* INFO: its messages first */
+    }
     if (running) {
         if (fns[sel]->num)
             fns[sel]->num();
@@ -472,48 +490,52 @@ static void num_pressed(void)
     sys_messagebus_register(&radio_second_cb, SYS_MSG_RTC_SECOND);
 }
 
-/* DOWN: next function, UP: previous; while one runs: its own */
+/* the list: DOWN next function, UP previous; inside one: its own */
 static void down_pressed(void)
 {
     run_sec = 0;
-    if (running) {
-        if (fns[sel]->down)
+    if (entered) {
+        if (running && fns[sel]->down)
             fns[sel]->down();
         return;
     }
     if (FN_COUNT < 2)
         return;
-    hide();
     sel = (sel + 1) % FN_COUNT;
-    show_idle();
+    show_list("    ");
 }
 
 static void up_pressed(void)
 {
     run_sec = 0;
-    if (running) {
-        if (fns[sel]->up)
+    if (entered) {
+        if (running && fns[sel]->up)
             fns[sel]->up();
         return;
     }
     if (FN_COUNT < 2)
         return;
-    hide();
     sel = (sel + FN_COUNT - 1) % FN_COUNT;
-    show_idle();
+    show_list("    ");
 }
 
 static void lnum_pressed(void)
 {
     run_sec = 0;
-    if (!running && fns[sel]->lnum)
+    if (entered && !running && fns[sel]->lnum)
         fns[sel]->lnum();
 }
 
 static void radio_activate(void)
 {
+    entered = 0;
+    if (enter_at_open) {
+        enter_at_open = 0;
+        enter();
+        return;
+    }
     menu_arrows(FN_COUNT > 1);
-    show_idle();
+    show_list("    ");
 }
 
 static void radio_deactivate(void)
@@ -552,6 +574,7 @@ void radio_page_alert(void)
     for (i = 0; i < FN_COUNT; i++)
         if (fns[i] == &radio_fn_page)
             break;
+    enter_at_open = 1;
     if (menu_current() == radio_menu) {
         hide();
         sel = i;
