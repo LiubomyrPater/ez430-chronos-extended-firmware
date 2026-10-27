@@ -39,7 +39,9 @@ extern uint8_t wbsl_buf[WBSL_BUF_MAX];
 extern uint8_t wbsl_dongle;         /* the dongle's address */
 
 /* radio on with the settings of RFBSL, idle: 1 = ok; 0 = it did not get
-   idle, off again ("rERR" in line 1; line 1 shows the stages before) */
+   idle, off again. Draws nothing: the background check of INFO opens
+   it on the clock screen (the start stages shown here until 2026-10-27
+   wrote over the time) */
 uint8_t wbsl_open(void);
 /* radio off (powered down as at boot), no listening; nothing when off */
 void wbsl_close(void);

@@ -13,7 +13,7 @@ kit's USB dongle and its stock firmware.
 | Code on the watch | `drivers/wbsl.c`, RADIO with SYNC and RANGE ~3 KB | `simpliciti/` + `drivers/rflink.c`, ~7 KB more |
 | SYNC (time, event list) | yes, one fast session | yes, [radio-time-sync.md](radio-time-sync.md) |
 | RANGE | yes | yes |
-| PAGE (pager) | yes, with a background check every 5 minutes | yes, # only |
+| INFO (messages from the computer and devices) | yes, with a background check every 5 minutes | yes, # only, the computer only |
 | KEYS | not possible: the computer sees no data from the watch | yes |
 
 Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
@@ -76,32 +76,48 @@ second and presses a key for every new sequence number. There is no
 acknowledgement: the script prints each press with its number. Radio
 asleep between presses.
 
-### PAGE (pager, since 2026-10-22)
+### INFO: messages from the computer and from devices (since 2026-10-22)
 
-Messages from the computer, the watch asks for them:
-`ChronosTool.py page [file]` watches a file (default `page.txt` next to
-`config.h`, git-ignored); a message written into it is held until the
-watch takes it, then the file is emptied and the message added to
-`page.log`. Any program can write into the file. Up to 32 characters;
-the watch shows A–Z, 0–9, `- = ?` (lower case raised, the rest blank).
+The pager PAGE (2026-10-22) became INFO on 2026-10-27 (user): the watch
+asks "anything for me?", **whoever has news answers** — the computer
+through the dongle or a device with its own 868 MHz radio (a small
+firmware that answers the watch's discovery and sends its messages as a
+WBSL session, see below). No list of devices on the watch: the device's
+name is in its text (`BOIL E4`, `PUMP OK`).
 
-- RADIO > PAGE: line 1 ` NEW` (not read), ` OLD` or `----`, line 2 the
-  message, scrolling when longer than 5 characters. **#** on a new
-  message: read; otherwise: check now (`FIND`, then the message or
+- A device with news (a new error, an error gone) answers and sends all
+  of it in one session, one message per error; then it keeps quiet
+  until something changes. Within one check the watch asks again every
+  quiet second until nobody answers, so several devices come one after
+  the other (devices answer after a short random delay, the watch takes
+  the first).
+- The watch keeps the **last 3 messages** (the oldest goes). RADIO >
+  INFO: line 1 their number (`----` none), line 2 the oldest, scrolling
+  when longer than 5 characters; **#** deletes it (read) and shows the
+  next; without messages # checks now (`FIND`, then the messages or
   `NONE`).
 - WBSL: a background check every 5 minutes (one discovery, ~0.1 s of
-  radio; a quiet session only when the computer holds a message).
-  **Long #** in PAGE: ` ON` / ` OFF` (on again after a reset).
-- A new message: the watch opens PAGE and beeps (silent mode: the
+  radio; a session only when someone answers). **Long #** in INFO:
+  ` ON` / ` OFF` (off after a reset or flashing). SimpliciTI: the computer only,
+  # only.
+- New messages: the watch opens INFO and beeps (silent mode: the
   backlight blinks), once the menu is closed.
-- The text goes as TEXT commands of the sync engine (`modules/sync.c`,
-  0x13: offset, total length, up to 16 characters), on both protocols.
+- Computer: `ChronosTool.py info [file]` watches a file (default
+  `info.txt` next to `config.h`, git-ignored); the lines written into it
+  are held until the watch takes them, one message each, then the file
+  is emptied and the messages added to `info.log`. Any program can write
+  into the file. Up to 32 characters per message; the watch shows A–Z,
+  0–9, `- = ?` (lower case raised, the rest blank).
+- Protocol: TEXT commands of the sync engine (`modules/sync.c`, 0x13:
+  offset, total length, up to 16 characters; offset 0 starts a message),
+  WBSL sessions padded with NOP (0x14) when they would have one packet;
+  over SimpliciTI END closes the check.
 
 ### The arcs `(((` (since 2026-10-27, user's design)
 
-- All three **blinking** on the clock screen: a pager message not read.
+- All three **blinking** on the clock screen: INFO messages kept.
 - **Growing** one per second, then all off: a radio function at work —
-  PAGE from the largest arc (on the clock: the background check is on),
+  INFO from the largest arc (on the clock: the background check is on),
   the others from the smallest (LINK, FIND, waiting in SYNC, KEYS).
 - RANGE with a link: signal bars as above.
 - In the menu the entry RADIO blinks its three arcs like every entry

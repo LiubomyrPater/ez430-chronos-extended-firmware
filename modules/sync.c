@@ -74,20 +74,25 @@
               come, count 0 goes back to the built-in list
    END:       the session is over without the time (SimpliciTI)
    TEXT:      [1] offset, [2] total length (up to PAGE_MAX), [3..18] up
-              to 16 characters of a pager message, in order */
+              to 16 characters of an INFO message, in order; offset 0
+              starts a new message, a session may hold several
+   NOP:       nothing (pads a WBSL session that would have 1 packet:
+              a header count with low byte 1 reads as a discovery answer) */
 #define CMD_SET_WATCH   0x03
 #define CMD_EV_ITEM     0x10
 #define CMD_EV_COMMIT   0x11
 #define CMD_END         0x12
 #define CMD_TEXT        0x13
+#define CMD_NOP         0x14
 
 #define IDLE_SEC        60      /* SYNC: give up without a command */
-#define IDLE_PAGE       5       /* PAGE: nothing for the watch */
+#define IDLE_PAGE       5       /* INFO: nothing for the watch */
+#define IDLE_AFTER      2       /* INFO: quiet after messages: done */
 
-/* 1: time set, 2: END, 3: failed, 4: a pager message came */
+/* 1: time set, 2: END, 3: failed */
 static volatile uint8_t done;
 static uint8_t idle;
-static uint8_t paging;          /* the session is PAGE's, not SYNC's */
+static uint8_t paging;          /* the session is INFO's, not SYNC's */
 static uint8_t quiet;           /* background check: nothing shown */
 
 /* ------------------------- commands (shared) ------------------------ */
@@ -166,23 +171,52 @@ static uint8_t ev_commit(const uint8_t *d)
 }
 #endif
 
-/* ------------------------------ PAGE ------------------------------- */
+/* ------------------------------ INFO ------------------------------- */
+
+/* INFO (RADIO_PAGE): the watch asks "anything for me?"; whoever has news
+   answers: the computer through the dongle (ChronosTool.py info) or a
+   device with its own 868 MHz radio. Each sends its messages ("BOIL E4",
+   "PUMP OK"), then keeps quiet until it has news again; within one check
+   the watch asks again until nobody answers. The watch keeps the last
+   INFO_KEEP messages; # deletes the one shown (read). No list of devices
+   on the watch: the device's name is in its text. */
 
 #ifdef RADIO_PAGE
 #define PAGE_MAX        32
+#define INFO_KEEP       3       /* messages kept (user) */
 #define PAGE_EVERY      5       /* minutes between background checks */
 #define SCROLL_TICKS    7       /* 20 Hz ticks per character */
 
-static char msg[PAGE_MAX + 1];  /* the last message */
-static uint8_t msg_len;
-static uint8_t msg_new;         /* not read yet */
+static char box[INFO_KEEP][PAGE_MAX + 1];   /* oldest first */
+static uint8_t box_n;
 static char rx[PAGE_MAX];       /* a message coming */
 static uint8_t rx_have;
-static uint8_t text_done;       /* a message has come complete */
+static uint8_t got_n;           /* messages in this check */
 static uint8_t view_pos, view_tick, viewing;
 static note page_beep[6] = {0x1931, 0x1900, 0x1931, 0x1900, 0x1931, 0x000F};
 
 void clock_icons_changed(void);
+
+static void box_add(void)
+{
+    uint8_t i;
+
+    /* the same text again in this check: a repeat (SimpliciTI, the
+       confirmation got lost) */
+    if (got_n && box_n && !memcmp(box[box_n - 1], rx, rx_have)
+        && !box[box_n - 1][rx_have])
+        return;
+    if (box_n == INFO_KEEP) {       /* full: the oldest goes */
+        for (i = 1; i < INFO_KEEP; i++)
+            memcpy(box[i - 1], box[i], PAGE_MAX + 1);
+        box_n--;
+    }
+    memcpy(box[box_n], rx, rx_have);
+    box[box_n][rx_have] = 0;
+    box_n++;
+    got_n++;
+    clock_icons_changed();
+}
 
 /* 0 = taken */
 static uint8_t page_text(const uint8_t *d)
@@ -202,26 +236,20 @@ static uint8_t page_text(const uint8_t *d)
         n = 16;
     memcpy(rx + off, d + 3, n);
     rx_have = off + n;
-    if (rx_have == tot) {
-        memcpy(msg, rx, tot);
-        msg[tot] = 0;
-        msg_len = tot;
-        msg_new = 1;
-        text_done = 1;
-        clock_icons_changed();
-    }
+    if (rx_have == tot)
+        box_add();
     return 0;
 }
 
-/* line 2: five characters of the message from view_pos on */
+/* line 2: five characters of the oldest message from view_pos on */
 static void view_draw(void)
 {
     char w[6];
-    uint8_t i, k;
+    uint8_t i, k, len = strlen(box[0]);
 
     for (i = 0; i < 5; i++) {
         k = view_pos + i;
-        w[i] = k < msg_len ? msg[k] : ' ';
+        w[i] = k < len ? box[0][k] : ' ';
     }
     w[5] = 0;
     display_chars(0, LCD_SEG_L2_4_0, w, SEG_SET);
@@ -232,7 +260,7 @@ static void view_scroll(enum sys_message m)
     if (++view_tick < SCROLL_TICKS)
         return;
     view_tick = 0;
-    if (++view_pos > msg_len)       /* one blank window between rounds */
+    if (++view_pos > strlen(box[0]))    /* one blank window between rounds */
         view_pos = 0;
     view_draw();
 }
@@ -246,43 +274,52 @@ static void page_hide(void)
     stop_timer0_20hz();
 }
 
-/* PAGE chosen in RADIO: line 1 NEW / OLD / ---- (MSG read as "n59" on
-   the LCD), line 2 the message, scrolling when longer than 5 characters */
+/* INFO chosen in RADIO: line 1 the number of messages (---- none), line 2
+   the oldest, scrolling when longer than 5 characters */
 static void page_show(void)
 {
     page_hide();
-    display_chars(0, LCD_SEG_L1_3_0,
-                  msg_len ? (msg_new ? " NEW" : " OLD") : "----", SEG_SET);
-    if (!msg_len)
-        return;                     /* line 2 keeps "PAGE" */
+    if (!box_n) {
+        display_chars(0, LCD_SEG_L1_3_0, "----", SEG_SET);
+        return;                     /* line 2 keeps "INFO" */
+    }
+    _printf(0, LCD_SEG_L1_3_0, "%4u", box_n);
     view_pos = 0;
     view_tick = 0;
     view_draw();
-    if (msg_len > 5) {
+    if (strlen(box[0]) > 5) {
         viewing = 1;
         sys_messagebus_register(&view_scroll, SYS_MSG_TIMER_20HZ);
         start_timer0_20hz();
     }
 }
 
-/* #: a new message is read; else check now (0) */
+/* #: the message shown is read and deleted; none: check now (0) */
 static uint8_t page_idle_num(void)
 {
-    if (!msg_new)
+    uint8_t i;
+
+    if (!box_n)
         return 0;
-    msg_new = 0;
+    for (i = 1; i < box_n; i++)
+        memcpy(box[i - 1], box[i], PAGE_MAX + 1);
+    box_n--;
     buzzer_off();
+    if (!box_n)
+        display_chars(0, LCD_SEG_L2_4_0, "INFO", SEG_SET);
     page_show();
     clock_icons_changed();
     return 1;
 }
 
-/* a PAGE session is over: the message, or NONE when nothing came */
+/* an INFO check from the menu is over: the messages, or NONE */
 static void page_end(void)
 {
+    uint8_t n = got_n;
+
     radio_fn_end(NULL, NULL);
     page_show();
-    if (done == 4)
+    if (n)
         buzzer_play_light(page_beep);
     else
         display_chars(0, LCD_SEG_L1_3_0, "NONE", SEG_SET);
@@ -294,7 +331,8 @@ static void reset(void)
     done = 0;
     idle = 0;
 #ifdef RADIO_PAGE
-    text_done = 0;
+    got_n = 0;
+    rx_have = 0;
 #endif
 #ifdef CONFIG_MOD_EVENT
     ev_stored = 0xFF;
@@ -386,8 +424,6 @@ static void poll(enum sys_message msg)
 #ifdef RADIO_PAGE
         case CMD_TEXT:
             ack(CMD_TEXT, d[1], page_text(d));
-            if (text_done)
-                done = 4;
             break;
 #endif
         default:
@@ -403,7 +439,7 @@ static void poll(enum sys_message msg)
 
     /* done: radio off right away, nothing more to wait for */
 #ifdef RADIO_PAGE
-    if (done == 4 || (done && paging)) {
+    if (done && paging) {           /* END after the messages */
         page_end();
         return;
     }
@@ -452,6 +488,7 @@ static void sync_stop(void)
 static volatile uint8_t ws_found;   /* the dongle answered */
 static volatile uint8_t ws_heard;   /* a packet in this second */
 static uint16_t ws_next;            /* number of the next command */
+static uint16_t ws_total;           /* commands in this session */
 
 /* one command; 0 = taken */
 static uint8_t command(const uint8_t *d)
@@ -469,6 +506,8 @@ static uint8_t command(const uint8_t *d)
     case CMD_TEXT:
         return page_text(d);
 #endif
+    case CMD_NOP:
+        return 0;
     default:
         return 1;
     }
@@ -497,6 +536,7 @@ static void ws_packet(uint8_t r)
         return;
     }
     if (wbsl_buf[0] < 6) {          /* header: [3..4] number of commands */
+        ws_total = wbsl_buf[3] | (uint16_t)wbsl_buf[4] << 8;
         ws_next = 0;
         wbsl_ack(1, 0x7FFF);
         if (!quiet)
@@ -517,10 +557,10 @@ static void ws_packet(uint8_t r)
     ws_next++;
     if (wbsl_buf[6] == CMD_SET_WATCH)
         done = 1;                   /* the time comes last */
-#ifdef RADIO_PAGE
-    if (text_done)
-        done = 4;                   /* a message is one session */
-#endif
+    /* INFO: this one has sent all; others may follow (the next quiet
+       second asks again) */
+    if (paging && ws_next == ws_total)
+        ws_found = 0;
 }
 
 static void sync_start(void)
@@ -538,7 +578,7 @@ static void sync_start(void)
 static void sync_second(void)
 {
 #ifdef RADIO_PAGE
-    if (paging && (done || idle >= IDLE_PAGE)) {
+    if (paging && (done || idle >= (got_n ? IDLE_AFTER : IDLE_PAGE))) {
         page_end();
         return;
     }
@@ -597,7 +637,7 @@ static void page_start(void)
 #define BG_QUIET        3       /* seconds without a packet: over */
 
 uint8_t radio_bg;
-static uint8_t bg_on = 1, bg_min;
+static uint8_t bg_on, bg_min;        /* off after a reset or flashing (user) */
 
 static void bg_second(enum sys_message m);
 
@@ -607,7 +647,7 @@ static void bg_end(void)
     wbsl_close();
     quiet = 0;
     radio_bg = 0;
-    if (done == 4)
+    if (got_n)
         radio_page_alert();
 }
 
@@ -622,12 +662,15 @@ static void bg_second(enum sys_message m)
         idle = 0;
         return;
     }
-    if (++idle >= BG_QUIET)
+    if (++idle >= BG_QUIET) {
         bg_end();
+        return;
+    }
+    wbsl_discover();                /* another one with news? */
 }
 
 /* every PAGE_EVERY minutes: one discovery, ~0.1 s listening; a session
-   only when the dongle answers (the computer holds a message) */
+   only when someone answers (has news) */
 static void bg_minute(enum sys_message m)
 {
     if (!bg_on || ++bg_min < PAGE_EVERY)
@@ -677,15 +720,15 @@ void radio_page_init(void)
 #define BG_ON 0
 #endif /* RADIO_SET_WBSL */
 
-/* the clock's pager icon (first arc): 2 a message not read yet
-   (blinking), 1 the background check is on, 0 off */
+/* the clock's arcs: 2 messages kept (blinking), 1 the background check
+   is on (growing), 0 off */
 uint8_t radio_page_icon(void)
 {
-    return msg_new ? 2 : BG_ON;
+    return box_n ? 2 : BG_ON;
 }
 
 const struct radio_fn radio_fn_page = {
-    "PAGE", &page_start, &sync_second, NULL, NULL, NULL, sync_stop,
+    "INFO", &page_start, &sync_second, NULL, NULL, NULL, sync_stop,
     &page_show, &page_hide, &page_idle_num, PAGE_LNUM
 };
 #endif /* RADIO_PAGE */

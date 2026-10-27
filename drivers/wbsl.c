@@ -32,7 +32,6 @@
 
 #include <msp430.h>
 
-#include "display.h"
 #include "radio.h"
 #include "rf1a.h"
 
@@ -70,12 +69,6 @@ uint8_t wbsl_dongle;
 static uint8_t on;
 static void (*listener)(uint8_t result);
 
-/* stage in line 1 while the radio starts: shows where it hangs */
-static void stage(uint8_t n)
-{
-    _printf(0, LCD_SEG_L1_3_0, " r%u ", n);
-}
-
 uint8_t wbsl_open(void)
 {
     uint16_t t;
@@ -84,23 +77,18 @@ uint8_t wbsl_open(void)
     RF1AIE = 0;
     /* SRES as SimpliciTI does it (Strobe() skips it): no status byte is
        waited for, the radio is resetting */
-    stage(1);
     RF1AIFCTL1 &= ~RFSTATIFG;
     while (!(RF1AIFCTL1 & RFINSTRIFG));
     RF1AINSTRB = RF_SRES;
     (void)RF1ASTAT0B;
     __delay_cycles(12000);          /* 1 ms */
-    stage(2);
     Strobe(RF_SIDLE);
-    stage(3);
     for (t = 10000; t && (ReadSingleReg(MARCSTATE) & 0x1F) != 1; t--)
         __delay_cycles(120);
     if (!t) {
-        display_chars(0, LCD_SEG_L1_3_0, "rERR", SEG_SET);
         radio_powerdown();
         return 0;
     }
-    stage(4);
     for (i = 0; i < sizeof(regs) / sizeof(regs[0]); i++)
         WriteSingleReg(regs[i][0], regs[i][1]);
     /* first PATABLE entry, as SimpliciTI sets the power */

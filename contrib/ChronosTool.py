@@ -742,15 +742,17 @@ class CBM:
 
     @staticmethod
     def _page_chunks( text ):
-        """A pager message as TEXT commands (modules/sync.c): [0x13,
-        offset, total length, up to 16 characters]. The watch shows A-Z,
-        0-9, - = ? and blanks: lower case is raised, the rest blank."""
+        """INFO messages, one per line of text, as TEXT commands
+        (modules/sync.c): [0x13, offset, total length, up to 16
+        characters]; offset 0 starts a message. The watch shows A-Z, 0-9,
+        - = ? and blanks: lower case is raised, the rest blank."""
         ok = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=? "
-        t = "".join( c if c in ok else " " for c in text.upper() ).strip()[:32]
-        if not t:
-            return []
-        return [ bytes( [ 0x13, i, len( t ) ] ) + t[i:i + 16].encode()
-                 for i in range( 0, len( t ), 16 ) ]
+        chunks = []
+        for line in text.splitlines():
+            t = "".join( c if c in ok else " " for c in line.upper() ).strip()[:32]
+            chunks += [ bytes( [ 0x13, i, len( t ) ] ) + t[i:i + 16].encode()
+                        for i in range( 0, len( t ), 16 ) ]
+        return chunks
 
     def wbsl_page( self, chunks, still_wanted ):
         """One pager message over WBSL: the dongle waits for the watch's
@@ -763,7 +765,11 @@ class CBM:
             while still_wanted():
                 status = self.wbsl_getpacketstatus()[0]
                 if status == 4:     # the watch answered: header
-                    n = len( chunks ) + ( 1 if len( chunks ) == 1 else 0 )
+                    if len( chunks ) & 0xff == 1:
+                        # a count with low byte 1 reads as a discovery
+                        # answer on the watch: pad with NOP
+                        chunks = chunks + [ bytes( [ 0x14 ] ) ]
+                    n = len( chunks )
                     self.sendcmd( 0x47, [ 0x00, n & 0xff, n >> 8 ] )
                 elif status == 8:   # the last one acknowledged
                     if sent == len( chunks ):
@@ -798,12 +804,13 @@ class CBM:
             if ok is None or ok[4]:
                 self.spl_stop()
                 return False
+        self._sync_end()            # the watch's check is over
         self.spl_stop()
         return True
 
     def page_watch( self, path, log, protocol ):
-        """Pager: watch the file; a message written into it is held until
-        the watch takes it, then the file is emptied and the message added
+        """INFO: watch the file; messages written into it (one per line)
+        are held until the watch takes them, then the file is emptied and the message added
         to the log. Any program may write into the file."""
         print( "Watching %s for pager messages (log %s). Ctrl+C stops." % ( path, log ) )
         def read():
@@ -819,7 +826,12 @@ class CBM:
                 if not chunks:
                     time.sleep( 1 )
                     continue
-                shown = b"".join( c[3:] for c in chunks ).decode()
+                msgs = []
+                for c in chunks:
+                    if c[1] == 0:
+                        msgs.append( "" )
+                    msgs[-1] += c[3:].decode()
+                shown = " / ".join( msgs )
                 print( "%s  waiting for the watch: %s" % ( time.strftime( "%H:%M:%S" ), shown ) )
                 send = self.spl_page if protocol == "smpl" else self.wbsl_page
                 if send( chunks, lambda: read() == text ):
@@ -1138,7 +1150,7 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|prg|sync|page|range|keys|accel|wbsltest [<arguments> ...]
+       %prog [options] rfbsl|prg|sync|info|range|keys|accel|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
        prg   = rfbsl followed by sync
@@ -1149,10 +1161,11 @@ usage = """
        %prog [options] sync [events.txt]          RADIO > SYNC
        %prog [options] range [seconds]            RADIO > RANGE (seconds
                                                   between packets, WBSL)
-       %prog [options] page [file]                RADIO > PAGE: sends what is
-                                                  written into the file
-                                                  (default page.txt next to
-                                                  config.h, log page.log)
+       %prog [options] info [file]                RADIO > INFO: sends what is
+                                                  written into the file, one
+                                                  message per line (default
+                                                  info.txt next to config.h,
+                                                  log info.log)
        %prog [options] keys [UP DOWN NUM]         RADIO > KEYS (SimpliciTI),
                                                   xdotool key names, default
                                                   Prior Next F5
@@ -1272,9 +1285,9 @@ elif command == "range":
         bm.spl_range()
     else:
         bm.wbsl_range( float( args[1] ) if len( args ) >= 2 else 0.1 )
-elif command == "page":
+elif command in ( "info", "page" ):
     root = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), ".." )
-    path = args[1] if len( args ) >= 2 else os.path.join( root, "page.txt" )
+    path = args[1] if len( args ) >= 2 else os.path.join( root, "info.txt" )
     log = os.path.splitext( path )[0] + ".log"
     if not os.path.exists( path ):
         open( path, "w" ).close()
