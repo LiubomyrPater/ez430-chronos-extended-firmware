@@ -82,7 +82,7 @@ static void down() {
 }
 
 void mod_buzztest_init(void) {
-    menu_add_entry("BUZZ",
+    menu_add_debug_entry("BUZZ",
                    &up,
                    &down,
                    NULL,

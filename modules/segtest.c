@@ -79,7 +79,7 @@ static void seg_deactivate(void)
 
 void mod_segtest_init(void)
 {
-    menu_add_entry("SEG", &seg_prev, &seg_next, NULL, NULL, NULL, NULL,
+    menu_add_debug_entry("SEG", &seg_prev, &seg_next, NULL, NULL, NULL, NULL,
                    &seg_activate, &seg_deactivate);
 }
 

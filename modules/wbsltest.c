@@ -213,7 +213,7 @@ static void wbsltest_deactivate(void)
 
 void mod_wbsltest_init(void)
 {
-    menu_add_entry("WBSL", &updown_pressed, &updown_pressed, &num_pressed,
+    menu_add_debug_entry("WBSL", &updown_pressed, &updown_pressed, &num_pressed,
                    NULL, NULL, NULL,
                    &wbsltest_activate, &wbsltest_deactivate);
 }

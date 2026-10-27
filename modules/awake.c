@@ -132,7 +132,7 @@ void mod_awake_init(void)
 {
     sys_messagebus_register(&awake_minute, SYS_MSG_RTC_MINUTE);
     sys_messagebus_register(&awake_second, SYS_MSG_RTC_SECOND);
-    menu_add_entry("AWAKE", &awake_prev, &awake_next, NULL, NULL, NULL,
+    menu_add_debug_entry("AWAKE", &awake_prev, &awake_next, NULL, NULL, NULL,
                    NULL, &awake_activate, &awake_deactivate);
 }
 

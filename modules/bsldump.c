@@ -83,7 +83,7 @@ static void bsldump_deactivate(void)
 
 void mod_bsldump_init(void)
 {
-    menu_add_entry("BSL", NULL, NULL, &bsldump_num, NULL, NULL, NULL,
+    menu_add_debug_entry("BSL", NULL, NULL, &bsldump_num, NULL, NULL, NULL,
                    &bsldump_activate, &bsldump_deactivate);
 }
 

@@ -106,6 +106,23 @@ void menu_switch_to(struct menu *item);
 */
 void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count);
 
+/*!
+    \brief Adds a debug module: like menu_add_entry(), but into the list
+    behind the menu entry DEBUG (created with the first one) instead of the
+    menu itself.
+*/
+struct menu * menu_add_debug_entry(
+    char const * name,
+    void (*up_btn_fn)(void),
+    void (*down_btn_fn)(void),
+    void (*num_btn_fn)(void),
+    void (*lstar_btn_fn)(void),
+    void (*lnum_btn_fn)(void),
+    void (*updown_btn_fn)(void),
+    void (*activate_fn)(void),
+    void (*deactivate_fn)(void)
+);
+
 /* Menu definitions and declarations */
 struct menu {
     /* menu item name */

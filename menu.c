@@ -45,6 +45,12 @@ static struct menu *menu_head;
 /* last module left with STAR, the menu opens there from the clock */
 static struct menu *menu_last_item;
 
+/* debug modules, in a ring of their own behind the menu entry DEBUG */
+static struct menu *debug_head;     /* ring of the debug modules */
+static struct menu *debug_entry;    /* DEBUG in the menu */
+static struct menu *debug_sel;      /* debug module shown */
+static uint8_t is_debug(struct menu *item);
+
 /* Menu mode stuff */
 static struct {
     uint8_t enabled:1;       /* is menu mode enabled? */
@@ -312,7 +318,8 @@ void menu_go_home(void)
     if (menumode.item->deactivate_fn)
         menumode.item->deactivate_fn();
 
-    menu_last_item = menumode.item;
+    /* a debug module: the menu opens at DEBUG next time */
+    menu_last_item = is_debug(menumode.item) ? debug_entry : menumode.item;
     menumode.item = menu_head;
 
     display_clear(0, 1);
@@ -419,7 +426,9 @@ void menu_check_buttons(void)
     ports_buttons_clear();
 }
 
-struct menu* menu_add_entry(char const *name,
+/* new item at the end of the ring at *hd; the first one of the main
+   menu (the clock) is activated */
+static struct menu *ring_add(struct menu **hd, char const *name,
                              void (*up_btn_fn)(void),
                              void (*down_btn_fn)(void),
                              void (*num_btn_fn)(void),
@@ -429,25 +438,18 @@ struct menu* menu_add_entry(char const *name,
                              void (*activate_fn)(void),
                              void (*deactivate_fn)(void))
 {
-    struct menu **menu_hd = &menu_head;
-    struct menu *menu_p;
+    struct menu *menu_p = (struct menu *) malloc(sizeof(struct menu));
 
-    if (! *menu_hd) {
-        /* Head is empty, create new menu item linked to itself */
-        menu_p = (struct menu *) malloc(sizeof(struct menu));
+    if (!*hd) {
+        /* Head is empty, the new item is linked to itself */
         menu_p->next = menu_p;
         menu_p->prev = menu_p;
-        *menu_hd = menu_p;
-
-        /* There wasnt any menu active, so we activate this one */
-        menumode.item = menu_p;
-        activate_fn();
+        *hd = menu_p;
     } else {
         /* insert new item before head */
-        menu_p = (struct menu *) malloc(sizeof(struct menu));
-        menu_p->next = (*menu_hd);
-        menu_p->prev = (*menu_hd)->prev;
-        (*menu_hd)->prev = menu_p;
+        menu_p->next = *hd;
+        menu_p->prev = (*hd)->prev;
+        (*hd)->prev = menu_p;
         menu_p->prev->next = menu_p;
     }
 
@@ -462,7 +464,107 @@ struct menu* menu_add_entry(char const *name,
     menu_p->deactivate_fn = deactivate_fn;
     menu_p->icon_n = 0;
 
+    if (hd == &menu_head && menu_p->next == menu_p) {
+        /* There wasnt any menu active, so we activate this one */
+        menumode.item = menu_p;
+        activate_fn();
+    }
     return menu_p;
+}
+
+struct menu* menu_add_entry(char const *name,
+                             void (*up_btn_fn)(void),
+                             void (*down_btn_fn)(void),
+                             void (*num_btn_fn)(void),
+                             void (*lstar_btn_fn)(void),
+                             void (*lnum_btn_fn)(void),
+                             void (*updown_btn_fn)(void),
+                             void (*activate_fn)(void),
+                             void (*deactivate_fn)(void))
+{
+    return ring_add(&menu_head, name, up_btn_fn, down_btn_fn, num_btn_fn,
+                    lstar_btn_fn, lnum_btn_fn, updown_btn_fn, activate_fn,
+                    deactivate_fn);
+}
+
+/* ------------------------------ DEBUG ------------------------------ */
+
+/* Debug modules are not in the menu itself but in a list of their own
+   behind one menu entry DEBUG (added with the first debug module): line 1
+   "DBG", line 2 the debug module, UP/DOWN choose it (DOWN = next), #
+   opens it. In the module everything is as usual, ✱ goes back to the
+   clock; the menu then opens at DEBUG. */
+
+static uint8_t is_debug(struct menu *item)
+{
+    struct menu *p = debug_head;
+
+    if (!p)
+        return 0;
+    do {
+        if (p == item)
+            return 1;
+        p = p->next;
+    } while (p != debug_head);
+    return 0;
+}
+
+static void debug_show(void)
+{
+    display_chars(0, LCD_SEG_L1_3_0, "DBG ", SEG_SET);
+    display_clear(0, 2);
+    display_chars(0, LCD_SEG_L2_4_0, debug_sel->name, SEG_SET);
+}
+
+static void debug_down(void)
+{
+    debug_sel = debug_sel->next;
+    debug_show();
+}
+
+static void debug_up(void)
+{
+    debug_sel = debug_sel->prev;
+    debug_show();
+}
+
+static void debug_num(void)
+{
+    menu_switch_to(debug_sel);
+}
+
+static void debug_activate(void)
+{
+    if (!debug_sel)
+        debug_sel = debug_head;
+    menu_arrows(debug_head->next != debug_head);
+    debug_show();
+}
+
+static void debug_deactivate(void)
+{
+    menu_arrows(0);
+    display_clear(0, 1);
+    display_clear(0, 2);
+}
+
+struct menu* menu_add_debug_entry(char const *name,
+                                  void (*up_btn_fn)(void),
+                                  void (*down_btn_fn)(void),
+                                  void (*num_btn_fn)(void),
+                                  void (*lstar_btn_fn)(void),
+                                  void (*lnum_btn_fn)(void),
+                                  void (*updown_btn_fn)(void),
+                                  void (*activate_fn)(void),
+                                  void (*deactivate_fn)(void))
+{
+    if (!debug_entry)
+        debug_entry = menu_add_entry("DEBUG", &debug_up, &debug_down,
+                                     &debug_num, NULL, NULL, NULL,
+                                     &debug_activate, &debug_deactivate);
+    return ring_add(&debug_head, name, up_btn_fn, down_btn_fn, num_btn_fn,
+                    lstar_btn_fn, lnum_btn_fn, updown_btn_fn, activate_fn,
+                    deactivate_fn);
 }
 
 void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count)

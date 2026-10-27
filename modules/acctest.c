@@ -80,7 +80,7 @@ static void acctest_deactivate(void)
 
 void mod_acctest_init(void)
 {
-    menu_add_entry("AXYZ",
+    menu_add_debug_entry("AXYZ",
                    &acctest_updown,
                    &acctest_updown,
                    NULL,

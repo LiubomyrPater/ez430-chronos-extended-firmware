@@ -62,7 +62,7 @@ static void crash_deactivate(void)
 
 void mod_crashtest_init(void)
 {
-    menu_add_entry("CRASH", NULL, NULL, &crash_bor, NULL, &crash_puc, NULL,
+    menu_add_debug_entry("CRASH", NULL, NULL, &crash_bor, NULL, &crash_puc, NULL,
                    &crash_activate, &crash_deactivate);
 }
 
