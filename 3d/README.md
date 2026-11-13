@@ -17,7 +17,6 @@ done by whoever prints the part.
 | `reference/` | dimensions of the parts the models fit, with sources |
 | `build.py` | exports every model to `out/<name>/`: `.step`, `.stl` and a `.jpg` preview per part |
 | `tools/render.py` | offscreen PNG render of an STL/STEP (VTK) |
-| `tools/views_usbasp.py`, `tools/drawing_usbasp.py` | previews of `usbasp_case`: 3D views and an annotated top view (`out/usbasp_case/`) |
 | `out/` | generated files, not in git |
 
 ## Build
@@ -56,5 +55,3 @@ Arch: `uv` from the installer or `pacman -S uv`. macOS: `brew install uv`.
 |---|---|---|
 | [dongle_case](models/dongle_case.py) | `bottom`, `lid` | snap-fit case for the RF access point ([dimensions](reference/rf-access-point.md)), printed once, back supports lowered after it |
 | [programmer_case](models/programmer_case.py) | `tray`, `lid`, `cap` | case for the USB programmer MSP-eZ430U ([dimensions](reference/ez430u-programmer.md)): PCB in an outline pocket, lid rib behind the plug, flush end cap over J1, pocket for the adapter on the neck under the cap (its contacts reach down to the PCB beyond J1); **draft, dimensions partly estimated** |
-| [usbasp_case](models/usbasp_case.py) | `tray`, `lid` | snap-fit case for a USBasp V2.0 AVR programmer (not part of the watch project; dimensions in `common.USBASP`): shroud over the 10-pin header for the ribbon socket, windows for the 5V/3.3V jumper and the LEDs, lid rib behind the USB plug and pads keep the PCB in place; **draft, measured, not printed yet** |
-| [plate_programmers](models/plate_programmers.py) | one part | all parts of `programmer_case` and `usbasp_case` on one plate, for printing in one pass |
