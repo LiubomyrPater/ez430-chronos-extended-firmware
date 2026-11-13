@@ -31,3 +31,8 @@ page.txt
 page.log
 info.txt
 info.log
+
+### Local AI / IDE files (not part of the project) ###
+CLAUDE.md
+.claude/
+.idea/
