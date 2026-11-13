@@ -80,6 +80,13 @@ static uint8_t running;
 static uint16_t run_sec;            /* seconds since the last button */
 
 static void show_list(const char *l1);
+/* the list (UP/DOWN choose, # enters) or inside one function: there
+   UP/DOWN are its own and never switch to another one (user); ✱ leaves
+   to the clock, RADIO opens at the list again */
+static uint8_t entered;
+static uint8_t enter_at_open;       /* radio_activate(): enter at once */
+static struct menu *radio_menu;
+void clock_icons_changed(void);
 static void radio_second_cb(enum sys_message msg);
 
 uint8_t radio_anim_rev;
@@ -127,18 +134,7 @@ static uint8_t link_open(void)
 #endif
 
 #ifdef RADIO_RANGE
-
-/* ------------------------------ RANGE ------------------------------ */
-
-#define RANGE_WINDOW    10          /* seconds for the percentage */
-#define RANGE_LOST      3           /* missed in a row: link lost */
-
-static uint16_t range_hist;         /* bit set = answered, newest bit 0 */
-static uint8_t range_count;         /* seconds in range_hist, max WINDOW */
-static uint8_t range_missed;        /* missed in a row */
-static note range_lost_beep[4] = {0x1931, 0x1900, 0x1931, 0x000F};
-
-/* RSSI in line 1: " -75", "-102" */
+/* dBm in line 1: " -75", "-102", "  10" (RSSI, transmit power) */
 static void show_rssi(int8_t rssi)
 {
     uint8_t a = -rssi;
@@ -154,6 +150,20 @@ static void show_rssi(int8_t rssi)
         _printf(0, LCD_SEG_L1_1_0, "%2u", a);
     }
 }
+
+#endif
+
+#ifdef RADIO_RANGE
+
+/* ------------------------------ RANGE ------------------------------ */
+
+#define RANGE_WINDOW    10          /* seconds for the percentage */
+#define RANGE_LOST      3           /* missed in a row: link lost */
+
+static uint16_t range_hist;         /* bit set = answered, newest bit 0 */
+static uint8_t range_count;         /* seconds in range_hist, max WINDOW */
+static uint8_t range_missed;        /* missed in a row */
+static note range_lost_beep[4] = {0x1931, 0x1900, 0x1931, 0x000F};
 
 static uint8_t range_percent(void)
 {
@@ -359,10 +369,199 @@ static const struct radio_fn radio_fn_keys = {
 
 #endif /* RADIO_KEYS */
 
+/* ------------------------------ CTRL ------------------------------- */
+
+#ifdef RADIO_CTRL
+
+/* Remote for devices with their own 868 MHz radio (the settings of
+   drivers/wbsl.c). No list of devices or commands: UP and DOWN send a
+   key, the devices that hear it act and answer. Which ones hear it is
+   chosen by the transmit power, three levels shown by the arcs (1-3):
+   long UP / DOWN change it, it starts at the lowest when CTRL is entered
+   (only the device next to the watch). A key is sent again until a
+   device answers (OK, a short beep) or 2 s have passed (FAIL, a low
+   beep).
+
+   UP and DOWN together send a third key (on release).
+
+   Quick access on the clock screen, at full power (e.g. a gate): hold ✱
+   and press UP, or hold # and press DOWN, or hold UP and DOWN together
+   for a second (the third key); the key goes again and again while UP /
+   DOWN are held, until a device answers.
+
+   Packets: watch -> all [6, 0x00, 0xAD, 0x20, key, sequence, level],
+   key 0x30 UP / 0x40 DOWN / 0x50 both, level 0..2; device -> watch [4, 0xAD, its
+   address, 0x21, sequence]. */
+
+#include "drivers/wdt.h"
+#include "drivers/ports.h"
+
+#define CTRL_CMD        0x20
+#define CTRL_ACK        0x21
+#define CTRL_UP         0x30
+#define CTRL_DOWN       0x40
+#define CTRL_BOTH       0x50
+#define BTN_UPDOWN      (PORTS_BTN_UP | PORTS_BTN_DOWN)
+#define CTRL_TRY_MS     2000
+#define QUICK_MAX_MS    10000
+#define CTRL_SLOT_MS    50          /* send, then listen this long */
+
+/* three levels (user): -30, 0, +12 dBm (CC430 at 868 MHz, TI's table) */
+static const uint8_t levels[] = {0x03, 0x8D, 0xC0};
+#define LEVELS (sizeof(levels) / sizeof(levels[0]))
+
+static uint8_t ctrl_level, ctrl_seq;
+static note ok_beep[2] = {0x2C64, 0x000F};
+static note fail_beep[4] = {0x1931, 0x1900, 0x1931, 0x000F};
+
+/* send a key at a level until a device answers: for 2 s, or while the
+   button pin is held (quick access); 1 = answered */
+static uint8_t ctrl_send(uint8_t key, uint8_t level, uint8_t hold_pin)
+{
+    uint8_t p[7] = {6, 0x00, 0xAD, CTRL_CMD, 0, 0, 0};
+    uint16_t t;
+    uint8_t ok = 0;
+
+    if (!wbsl_open())
+        return 0;
+    wbsl_power(levels[level]);
+    p[4] = key;
+    p[5] = ++ctrl_seq;
+    p[6] = level;
+    for (t = 0; ; t += CTRL_SLOT_MS) {
+        wbsl_send(p, sizeof(p));
+        if (wbsl_receive(CTRL_SLOT_MS) == 1 && wbsl_buf[3] == CTRL_ACK
+            && wbsl_buf[4] == ctrl_seq) {
+            ok = 1;
+            break;
+        }
+        wdt_poll();
+        if (hold_pin ? !(P2IN & hold_pin) || t >= QUICK_MAX_MS
+                     : t >= CTRL_TRY_MS)
+            break;
+    }
+    wbsl_close();
+    buzzer_play_light(ok ? ok_beep : fail_beep);
+    return ok;
+}
+
+/* the level as arcs: 1, 2 or 3 */
+static void ctrl_show_level(void)
+{
+    radio_arcs(ctrl_level + 1);
+}
+
+static void ctrl_start(void)
+{
+    wbsl_close();                   /* on only while a key goes */
+    ctrl_level = 0;
+    ctrl_show_level();
+}
+
+static void ctrl_key(uint8_t key, const char *l2)
+{
+    display_chars(0, LCD_SEG_L2_4_0, l2, SEG_SET);
+    display_chars(0, LCD_SEG_L2_4_0,
+                  ctrl_send(key, ctrl_level, 0) ? "   OK" : " FAIL", SEG_SET);
+}
+
+/* UP and DOWN were held together in this press */
+static uint8_t chord_both(void)
+{
+    return (ports_chord_mask & BTN_UPDOWN) == BTN_UPDOWN;
+}
+
+/* UP or DOWN released: alone its own key; after both together the third
+   key, once the other one is up as well */
+static void ctrl_release(uint8_t key, const char *l2, uint8_t other)
+{
+    if (!chord_both()) {
+        ctrl_key(key, l2);
+        return;
+    }
+    if (!(P2IN & other))
+        ctrl_key(CTRL_BOTH, " BOTH");
+}
+
+static void ctrl_up(void)
+{
+    ctrl_release(CTRL_UP, "  UP ", PORTS_BTN_DOWN);
+}
+
+static void ctrl_down(void)
+{
+    ctrl_release(CTRL_DOWN, " DOWN", PORTS_BTN_UP);
+}
+
+/* pressed together within one 20 Hz tick: the menu reports it as one
+   press and nothing on release, so wait for the release here */
+static void ctrl_updown(void)
+{
+    while (P2IN & BTN_UPDOWN)
+        wdt_poll();
+    ctrl_key(CTRL_BOTH, " BOTH");
+}
+
+static void ctrl_lup(void)
+{
+    if (chord_both())
+        return;
+    if (ctrl_level < LEVELS - 1)
+        ctrl_level++;
+    ctrl_show_level();
+}
+
+static void ctrl_ldown(void)
+{
+    if (chord_both())
+        return;
+    if (ctrl_level)
+        ctrl_level--;
+    ctrl_show_level();
+}
+
+static const struct radio_fn radio_fn_ctrl = {
+    "CTRL", &ctrl_start, NULL, NULL, &ctrl_up, &ctrl_down, NULL,
+    NULL, NULL, NULL, NULL, &ctrl_lup, &ctrl_ldown, &ctrl_updown
+};
+
+uint8_t radio_quick_poll(void)
+{
+    uint8_t held = P2IN, key, pin;
+
+    if ((held & BTN_UPDOWN) == BTN_UPDOWN) {
+        /* UP and DOWN held together for a long press: the third key */
+        if (!ports_button_pressed_peek(PORTS_BTN_LUP, 1)
+            && !ports_button_pressed_peek(PORTS_BTN_LDOWN, 1))
+            return 0;
+        key = CTRL_BOTH;
+        pin = BTN_UPDOWN;
+    } else if ((held & (PORTS_BTN_STAR | PORTS_BTN_UP))
+               == (PORTS_BTN_STAR | PORTS_BTN_UP)) {
+        key = CTRL_UP;
+        pin = PORTS_BTN_UP;
+    } else if ((held & (PORTS_BTN_NUM | PORTS_BTN_DOWN))
+               == (PORTS_BTN_NUM | PORTS_BTN_DOWN)) {
+        key = CTRL_DOWN;
+        pin = PORTS_BTN_DOWN;
+    } else {
+        return 0;
+    }
+    if (!radio_busy()) {
+        radio_arcs(LEVELS);         /* full power while it goes */
+        ctrl_send(key, LEVELS - 1, pin);
+        clock_icons_changed();      /* the arcs back as they were */
+    }
+    ports_buttons_swallow();
+    return 1;
+}
+
+#endif /* RADIO_CTRL */
+
 /* ------------------------------ list ------------------------------- */
 
 #if !defined(RADIO_SYNC) && !defined(RADIO_RANGE) && !defined(RADIO_KEYS) \
-    && !defined(RADIO_PAGE)
+    && !defined(RADIO_PAGE) && !defined(RADIO_CTRL)
 #error "RADIO without any function: switch one on in make config"
 #endif
 
@@ -379,10 +578,12 @@ static const struct radio_fn *const fns[] = {
 #ifdef RADIO_KEYS
     &radio_fn_keys,
 #endif
+#ifdef RADIO_CTRL
+    &radio_fn_ctrl,
+#endif
 };
 #define FN_COUNT (sizeof(fns) / sizeof(fns[0]))
 
-static struct menu *radio_menu;
 
 static void show_list(const char *l1)
 {
@@ -410,11 +611,33 @@ uint8_t radio_busy(void)
     return running || radio_bg;
 }
 
+static void updown_cb(void)
+{
+    run_sec = 0;
+    if (entered && running && fns[sel]->updown)
+        fns[sel]->updown();
+}
+
+static void lup_cb(void)
+{
+    run_sec = 0;
+    if (running && fns[sel]->lup)
+        fns[sel]->lup();
+}
+
+static void ldown_cb(void)
+{
+    run_sec = 0;
+    if (running && fns[sel]->ldown)
+        fns[sel]->ldown();
+}
+
 /* the function stops: radio off (not a background check's) */
 static void stop(void)
 {
     if (!running)
         return;
+    menu_set_long_updown(radio_menu, NULL, NULL);
     sys_messagebus_unregister_all(&radio_second_cb);
     running = 0;
     if (fns[sel]->stop)
@@ -445,8 +668,6 @@ static void radio_second_cb(enum sys_message msg)
 /* the list (UP/DOWN choose, # enters) or inside one function: there
    UP/DOWN are its own and never switch to another one (user); ✱ leaves
    to the clock, RADIO opens at the list again */
-static uint8_t entered;
-static uint8_t enter_at_open;       /* radio_activate(): enter at once */
 
 static void enter(void)
 {
@@ -487,6 +708,8 @@ static void num_pressed(void)
     show_list("    ");
     running = 1;
     fns[sel]->start();
+    if (fns[sel]->lup || fns[sel]->ldown)
+        menu_set_long_updown(radio_menu, &lup_cb, &ldown_cb);
     sys_messagebus_register(&radio_second_cb, SYS_MSG_RTC_SECOND);
 }
 
@@ -590,7 +813,7 @@ void radio_page_alert(void)
 void mod_radio_init(void)
 {
     radio_menu = menu_add_entry("RADIO", &up_pressed, &down_pressed,
-                                &num_pressed, NULL, &lnum_pressed, NULL,
+                                &num_pressed, NULL, &lnum_pressed, &updown_cb,
                                 &radio_activate, &radio_deactivate);
     menu_set_icon(radio_menu, LCD_ICON_BEEPER1, 3);
 #ifdef RADIO_PAGE

@@ -15,6 +15,7 @@ kit's USB dongle and its stock firmware.
 | RANGE | yes | yes |
 | INFO (messages from the computer and devices) | yes, with a background check every 5 minutes | yes, # only, the computer only |
 | KEYS | not possible: the computer sees no data from the watch | yes |
+| CTRL (remote for devices) | yes | no (the devices use the WBSL radio settings) |
 
 Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
 RADIO_KEYS, all on by default). Sizes with the user's other modules
@@ -116,6 +117,36 @@ name is in its text (`BOIL E4`, `PUMP OK`).
   offset, total length, up to 16 characters; offset 0 starts a message),
   WBSL sessions padded with NOP (0x14) when they would have one packet;
   over SimpliciTI END closes the check.
+
+### CTRL: remote for devices (since 2026-10-27, not tried with a device yet)
+
+For devices with their own 868 MHz radio (the settings of
+`drivers/wbsl.c`), the user's design: no list of devices or commands.
+
+- RADIO > CTRL > #: **UP** / **DOWN** send a key, **UP and DOWN
+  together** a third one (all on release); every device that hears it
+  acts and answers. Sent again every 50 ms until a device answers
+  (`OK`, a short beep) or 2 s have passed (`FAIL`, a low beep).
+- **Which devices hear it: the transmit power**, three levels shown by
+  the arcs (1 arc −30 dBm, 2 arcs 0 dBm, 3 arcs +12 dBm). Long UP / DOWN
+  change it; entering CTRL always starts at the lowest, so only the
+  device next to the watch reacts.
+- **Quick access at full power** (e.g. a gate), on the clock screen
+  only: hold **✱** and press **UP**, or hold **#** and press **DOWN**, or
+  hold **UP and DOWN** together for a second (the third key)
+  (on the clock ✱ and # act on release, since 2026-10-27 also # for the
+  screens, so they wait; press the second button within a second, a
+  longer ✱ alone switches the silent mode). The key
+  goes again and again while the button is held, until a device answers
+  (beep) or 10 s.
+- Packets: watch → all `[6, 0x00, 0xAD, 0x20, key, sequence, level]`
+  (key 0x30 UP, 0x40 DOWN, 0x50 both, level 0–2); device → watch
+  `[4, 0xAD, its address, 0x21, sequence]`. A device acts once per
+  sequence number (repeats are the same press) and may also check the
+  RSSI of the watch.
+- First device planned: the EGR control module (its own CC1101 radio, three modes on UP / DOWN / both).
+- KEYS (the computer, SimpliciTI) and CTRL (devices, WBSL) are the two
+  remotes; KEYS keeps its name for now.
 
 ### The arcs `(((` (since 2026-10-27, user's design)
 

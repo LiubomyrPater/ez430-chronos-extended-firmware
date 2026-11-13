@@ -107,6 +107,13 @@ void menu_switch_to(struct menu *item);
 void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count);
 
 /*!
+    \brief Long UP / long DOWN for an entry (NULL: none, UP and DOWN act
+    on press again).
+*/
+void menu_set_long_updown(struct menu *item, void (*lup)(void),
+                          void (*ldown)(void));
+
+/*!
     \brief Adds a debug module: like menu_add_entry(), but into the list
     behind the menu entry DEBUG (created with the first one) instead of the
     menu itself.
@@ -143,6 +150,10 @@ struct menu {
     void (*activate_fn)(void);
     /* Pointer to deactivate function */
     void (*deactivate_fn)(void);
+    /* long UP / long DOWN (menu_set_long_updown); with them UP and DOWN
+       act on release, as # and ✱ with their long presses */
+    void (*lup_btn_fn)(void);
+    void (*ldown_btn_fn)(void);
     /* icon blinking in the menu: first symbol and number of symbols */
     uint8_t icon;
     uint8_t icon_n;

@@ -34,6 +34,7 @@
 #include "drivers/ports.h"
 #include "drivers/display.h"
 #include "drivers/buzzer.h"
+#include "modules/radio.h"
 
 #define MENUMODE_IDLE_MAX_COUNT 10
 #define MENU_EDITMODE_IDLE_MAX_COUNT 10
@@ -380,11 +381,21 @@ static void menuitem_handler(void) {
         if (menumode.item->updown_btn_fn)
             menumode.item->updown_btn_fn();
 
-    } else if (ports_button_pressed(PORTS_BTN_UP, 0)) {
+    } else if (menumode.item->lup_btn_fn
+               && ports_button_pressed(PORTS_BTN_LUP, 1)) {
+        menumode.item->lup_btn_fn();
+
+    } else if (menumode.item->ldown_btn_fn
+               && ports_button_pressed(PORTS_BTN_LDOWN, 1)) {
+        menumode.item->ldown_btn_fn();
+
+    } else if (ports_button_pressed(PORTS_BTN_UP,
+                                    !!(menumode.item->lup_btn_fn))) {
         if (menumode.item->up_btn_fn)
             menumode.item->up_btn_fn();
 
-    } else if (ports_button_pressed(PORTS_BTN_DOWN, 0)) {
+    } else if (ports_button_pressed(PORTS_BTN_DOWN,
+                                    !!(menumode.item->ldown_btn_fn))) {
         if (menumode.item->down_btn_fn)
             menumode.item->down_btn_fn();
     }
@@ -415,6 +426,15 @@ uint8_t menu_is_active(void)
 
 void menu_check_buttons(void)
 {
+#ifdef RADIO_CTRL
+    /* the remote's quick access (✱ + UP, # + DOWN held), on the clock
+       screen only (user) */
+    if (!menu_editmode.enabled && !menumode.enabled
+        && menumode.item == menu_head && radio_quick_poll()) {
+        ports_buttons_clear();
+        return;
+    }
+#endif
     if (menu_editmode.enabled) {
         editmode_handler();
     } else if (menumode.enabled) {
@@ -463,6 +483,8 @@ static struct menu *ring_add(struct menu **hd, char const *name,
     menu_p->activate_fn = activate_fn;
     menu_p->deactivate_fn = deactivate_fn;
     menu_p->icon_n = 0;
+    menu_p->lup_btn_fn = NULL;
+    menu_p->ldown_btn_fn = NULL;
 
     if (hd == &menu_head && menu_p->next == menu_p) {
         /* There wasnt any menu active, so we activate this one */
@@ -565,6 +587,13 @@ struct menu* menu_add_debug_entry(char const *name,
     return ring_add(&debug_head, name, up_btn_fn, down_btn_fn, num_btn_fn,
                     lstar_btn_fn, lnum_btn_fn, updown_btn_fn, activate_fn,
                     deactivate_fn);
+}
+
+void menu_set_long_updown(struct menu *item, void (*lup)(void),
+                          void (*ldown)(void))
+{
+    item->lup_btn_fn = lup;
+    item->ldown_btn_fn = ldown;
 }
 
 void menu_set_icon(struct menu *item, uint8_t icon, uint8_t count)

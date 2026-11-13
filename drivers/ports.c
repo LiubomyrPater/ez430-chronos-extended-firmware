@@ -51,6 +51,10 @@ volatile enum ports_buttons ports_pressed_btns;
 volatile uint8_t ports_repeat_btns;
 static uint8_t long_sent;
 
+/* buttons held together during the current (or last) press, from the
+   first button down until all are up again */
+volatile uint8_t ports_chord_mask;
+
 volatile static uint8_t timer_20Hz_started = 0;
 static uint16_t last_press;
 
@@ -77,6 +81,9 @@ static void callback_20Hz()
     /* (buttons that changed) */
     uint8_t released = ((last_state ^ buttons) & ~buttons) & silent_until_release;
     silent_until_release |= ~buttons;
+    if (!last_state && buttons)
+        ports_chord_mask = 0;
+    ports_chord_mask |= buttons;
     last_state = buttons;
 
     uint16_t pressed_ticks = timer0_20hz_counter - last_press;

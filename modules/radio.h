@@ -49,6 +49,9 @@
 #if defined(CONFIG_MOD_RADIO_KEYS) && defined(RADIO_SET_SMPL)
 #define RADIO_KEYS              /* the watch as a key remote for the PC */
 #endif
+#if defined(CONFIG_MOD_RADIO_CTRL) && defined(RADIO_SET_WBSL)
+#define RADIO_CTRL              /* remote for devices with their own radio */
+#endif
 #endif
 
 /* one function of the RADIO list; NULL: nothing to do */
@@ -65,6 +68,11 @@ struct radio_fn {
     void (*hide)(void);         /* another one is chosen / RADIO left */
     uint8_t (*idle_num)(void);  /* #: 1 = handled, 0 = start it */
     void (*lnum)(void);         /* long # */
+    /* while it runs: long UP / DOWN (UP and DOWN then act on release),
+       UP and DOWN pressed together */
+    void (*lup)(void);
+    void (*ldown)(void);
+    void (*updown)(void);
 };
 
 /* the function ended by itself (done, failed): radio off, the arcs off,
@@ -91,6 +99,11 @@ void radio_page_alert(void);
 
 #ifdef RADIO_SYNC
 extern const struct radio_fn radio_fn_sync;     /* modules/sync.c */
+#endif
+#ifdef RADIO_CTRL
+/* quick access of the remote: ✱ + UP or # + DOWN held (from the menu
+   code, outside the menu); 1 = it was one, handled */
+uint8_t radio_quick_poll(void);
 #endif
 #ifdef RADIO_PAGE
 extern const struct radio_fn radio_fn_page;     /* modules/sync.c */

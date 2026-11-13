@@ -99,4 +99,7 @@ void ports_buttons_clear(void);
 void ports_buttons_poll(void);
 void init_buttons(void);
 
+/* buttons held together during the current (or last) press */
+extern volatile uint8_t ports_chord_mask;
+
 #endif /* __PORTS_H__ */

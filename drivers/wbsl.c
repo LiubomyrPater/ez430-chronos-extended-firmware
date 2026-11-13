@@ -99,6 +99,11 @@ uint8_t wbsl_open(void)
     return 1;
 }
 
+void wbsl_power(uint8_t pa)
+{
+    WriteSingleReg(PATABLE, pa);
+}
+
 void wbsl_close(void)
 {
     if (!on)

@@ -576,6 +576,12 @@ static void clock_deactivated()
 }
 
 /* Num button press callback */
+/* long #: nothing. Having it makes # switch the screen on release, so
+   # held with DOWN (the remote's quick access) switches nothing */
+static void lnum_pressed(void)
+{
+}
+
 static void num_pressed()
 {
     uint8_t index = get_active_lcd_screen_nr();
@@ -617,7 +623,7 @@ void mod_clock_init()
                    &up_down_pressed,
                    &num_pressed,
                    &lstar_pressed,  /* sound off/on (time: SET:DT) */
-                   NULL,
+                   &lnum_pressed,   /* nothing: # switches on release */
                    NULL,
                    &clock_activated,
                    &clock_deactivated);

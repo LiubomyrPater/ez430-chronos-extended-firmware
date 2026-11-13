@@ -46,6 +46,9 @@ uint8_t wbsl_open(void);
 /* radio off (powered down as at boot), no listening; nothing when off */
 void wbsl_close(void);
 
+/* transmit power: a PATABLE value (radio on) */
+void wbsl_power(uint8_t pa);
+
 /* send a packet (first byte its length) from IDLE, then listen */
 void wbsl_send(const uint8_t *p, uint8_t n);
 /* broadcast discovery; the dongle in WBSL mode answers once per session */
