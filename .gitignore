@@ -32,7 +32,6 @@ page.log
 info.txt
 info.log
 
-### Local AI / IDE files (not part of the project) ###
-CLAUDE.md
+### Local AI / IDE files (CLAUDE.md is kept, see docs/new-machine.md) ###
 .claude/
 .idea/
