@@ -23,4 +23,3 @@ gravity shows up on the expected axes.
   bandwidth). No FIFO, every sample is read over SPI.
 - Size: driver ~480 bytes of flash.
 - Used by the spirit level, see [level.md](level.md); more ideas in
-  [../ideas/accelerometer.md](../ideas/accelerometer.md).

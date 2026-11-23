@@ -37,13 +37,6 @@ DATA["USE_WATCHDOG"] = {
 
 # RTC DRIVER #################################################################
 
-DATA["CONFIG_UI_UKRAINIAN"] = {
-    "name": "Ukrainian interface",
-    "default": False,
-    "help": "Ukrainian texts on the display where possible (work in progress: so far the menu title MENU is shown as OPCII = \"ОПЦІЇ\")",
-}
-
-
 DATA["TEXT_RTC"] = {
     "name": "RTC driver",
     "type": "info",

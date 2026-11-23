@@ -28,7 +28,6 @@ Modules register with `menu_add_debug_entry()` instead of
 | AWAKE | `awake` | page 1: CPU µs awake per second and wake-ups (quietest full minute); page 2: RTC second interrupts / second messages, page 3 "LA": wake-ups (last minute) | 48 µs/s, 459 µs/s with the altimeter; 2026-10-08: 141 µs/s, 60/60/61 — no second missed |
 
 Details of the experiments: [../ideas/fun-experiments.md](../ideas/fun-experiments.md),
-[../ideas/accelerometer.md](../ideas/accelerometer.md),
 [../ideas/storage-mode.md](../ideas/storage-mode.md).
 
 ## Notes
