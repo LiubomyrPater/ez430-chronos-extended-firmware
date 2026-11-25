@@ -40,8 +40,8 @@ removed as more than such a watch needs (see "More alarms" below).
   `SYS_MSG_RTC_MINUTE` (registered only while it is on). The RTC hardware
   alarm is not used; the CPU wakes every second anyway, so the check costs
   no measurable battery. The hardware alarm would only help if the
-  per-second wake-up were switched off
-  ([storage mode idea](../ideas/storage-mode.md)).
+  per-second wake-up were switched off (a storage mode, dropped
+  2026-11-24).
 - Week day from `rtca_time.dow` (0 = Sunday, set when flashing).
 - Kept in info flash segment C (0x1880), written on every change, so it
   survives RESET, a battery change and radio flashing. Layout `A1`: time,

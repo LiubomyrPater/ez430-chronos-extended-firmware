@@ -27,9 +27,6 @@ Modules register with `menu_add_debug_entry()` instead of
 | BSL | `bsldump` | # copies the radio boot loader (BSL flash) to main flash for the USB FET | radio settings of RFBSL read out |
 | AWAKE | `awake` | page 1: CPU µs awake per second and wake-ups (quietest full minute); page 2: RTC second interrupts / second messages, page 3 "LA": wake-ups (last minute) | 48 µs/s, 459 µs/s with the altimeter; 2026-10-08: 141 µs/s, 60/60/61 — no second missed |
 
-Details of the experiments: [../ideas/fun-experiments.md](../ideas/fun-experiments.md),
-[../ideas/storage-mode.md](../ideas/storage-mode.md).
-
 ## Notes
 
 - Each module is wrapped in `#ifdef CONFIG_MOD_…`, so when it is off it
