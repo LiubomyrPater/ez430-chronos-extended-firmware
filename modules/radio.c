@@ -561,7 +561,7 @@ uint8_t radio_quick_poll(void)
 /* ------------------------------ list ------------------------------- */
 
 #if !defined(RADIO_SYNC) && !defined(RADIO_RANGE) && !defined(RADIO_KEYS) \
-    && !defined(RADIO_PAGE) && !defined(RADIO_CTRL)
+    && !defined(RADIO_PAGE) && !defined(RADIO_CTRL) && !defined(RADIO_JAM)
 #error "RADIO without any function: switch one on in make config"
 #endif
 
@@ -580,6 +580,9 @@ static const struct radio_fn *const fns[] = {
 #endif
 #ifdef RADIO_CTRL
     &radio_fn_ctrl,
+#endif
+#ifdef RADIO_JAM
+    &radio_fn_jam,
 #endif
 };
 #define FN_COUNT (sizeof(fns) / sizeof(fns[0]))
@@ -605,6 +608,8 @@ static void hide(void)
     if (fns[sel]->hide)
         fns[sel]->hide();
 }
+
+uint8_t radio_bg;
 
 uint8_t radio_busy(void)
 {
@@ -700,7 +705,7 @@ static void num_pressed(void)
 #ifdef RADIO_PAGE
     radio_anim_rev = fns[sel] == &radio_fn_page;
 #endif
-    if (!link_open()) {
+    if (!fns[sel]->own_radio && !link_open()) {
         radio_arcs(0);
         show_list("FAIL");
         return;
@@ -742,11 +747,16 @@ static void up_pressed(void)
     show_list("    ");
 }
 
+/* long #: the chosen function's own (INFO, JAM: background check on /
+   off), also straight from the list */
 static void lnum_pressed(void)
 {
     run_sec = 0;
-    if (entered && !running && fns[sel]->lnum)
-        fns[sel]->lnum();
+    if (running || !fns[sel]->lnum)
+        return;
+    if (!entered)
+        enter();
+    fns[sel]->lnum();
 }
 
 static void radio_activate(void)
@@ -771,22 +781,24 @@ static void radio_deactivate(void)
     display_clear(0, 2);
 }
 
-#ifdef RADIO_PAGE
+#if defined(RADIO_PAGE) || defined(RADIO_JAM)
 static note page_alert_beep[6] = {0x1931, 0x1900, 0x1931, 0x1900, 0x1931,
                                   0x000F};
+static const struct radio_fn *alert_fn;
 
 static void alert_retry(enum sys_message msg)
 {
     if (menu_is_active())
         return;
     sys_messagebus_unregister_all(&alert_retry);
-    radio_page_alert();
+    radio_alert(alert_fn);
 }
 
-void radio_page_alert(void)
+void radio_alert(const struct radio_fn *fn)
 {
     uint8_t i;
 
+    alert_fn = fn;
     sys_messagebus_unregister_all(&alert_retry);
     if (menu_is_active()) {         /* again once the menu is closed */
         sys_messagebus_register(&alert_retry, SYS_MSG_RTC_SECOND);
@@ -795,7 +807,7 @@ void radio_page_alert(void)
     if (running)
         return;
     for (i = 0; i < FN_COUNT; i++)
-        if (fns[i] == &radio_fn_page)
+        if (fns[i] == fn)
             break;
     enter_at_open = 1;
     if (menu_current() == radio_menu) {
@@ -810,6 +822,13 @@ void radio_page_alert(void)
 }
 #endif
 
+#ifdef RADIO_PAGE
+void radio_page_alert(void)
+{
+    radio_alert(&radio_fn_page);
+}
+#endif
+
 void mod_radio_init(void)
 {
     radio_menu = menu_add_entry("RADIO", &up_pressed, &down_pressed,
@@ -818,6 +837,9 @@ void mod_radio_init(void)
     menu_set_icon(radio_menu, LCD_ICON_BEEPER1, 3);
 #ifdef RADIO_PAGE
     radio_page_init();
+#endif
+#ifdef RADIO_JAM
+    radio_jam_init();
 #endif
 }
 

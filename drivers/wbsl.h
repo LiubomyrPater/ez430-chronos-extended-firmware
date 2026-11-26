@@ -27,7 +27,8 @@
 #include "modules/radio.h"
 
 /* built in for the WBSL set of radio functions and the WBSL debug module */
-#if defined(RADIO_SET_WBSL) || defined(CONFIG_MOD_WBSLTEST)
+#if defined(RADIO_SET_WBSL) || defined(CONFIG_MOD_WBSLTEST) \
+    || defined(RADIO_JAM)
 #define USE_WBSL
 #endif
 

@@ -636,7 +636,6 @@ static void page_start(void)
 
 #define BG_QUIET        3       /* seconds without a packet: over */
 
-uint8_t radio_bg;
 static uint8_t bg_on, bg_min;        /* off after a reset or flashing (user) */
 
 static void bg_second(enum sys_message m);
@@ -710,7 +709,6 @@ void radio_page_init(void)
 #define PAGE_LNUM &page_lnum
 #define BG_ON bg_on
 #else
-uint8_t radio_bg;
 
 void radio_page_init(void)
 {

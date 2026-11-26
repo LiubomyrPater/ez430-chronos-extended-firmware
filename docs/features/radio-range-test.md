@@ -16,6 +16,7 @@ kit's USB dongle and its stock firmware.
 | INFO (messages from the computer and devices) | yes, with a background check every 5 minutes | yes, # only, the computer only |
 | KEYS | not possible: the computer sees no data from the watch | yes |
 | CTRL (remote for devices) | yes | no (the devices use the WBSL radio settings) |
+| JAM (jammer detector) | yes | yes (no dongle; builds the WBSL driver in) |
 
 Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
 RADIO_KEYS, all on by default). Sizes with the user's other modules
@@ -147,6 +148,49 @@ For devices with their own 868 MHz radio (the settings of
 - First device planned: the EGR control module (its own CC1101 radio, three modes on UP / DOWN / both).
 - KEYS (the computer, SimpliciTI) and CTRL (devices, WBSL) are the two
   remotes; KEYS keeps its name for now.
+
+### JAM: jammer detector (since 2026-11-26, kept as an optional function)
+
+Is someone jamming phones or radio devices nearby (user's request)? A
+jammer fills a whole band with noise, a phone or a base station only one
+or two channels. The radio steps through four bands in 1 MHz steps
+(812 kHz filter, ~1.3 ms a channel, 110 channels, ~0.15 s a sweep) and
+counts the channels above −85 dBm (noise about −105 dBm); a band at least
+60 % full in two sweeps in a row is a jammer. No dongle (`own_radio`),
+nothing sent. Code: `modules/jam.c` (~1.2 KB).
+
+| Band | Channels | Why there |
+|---|---|---|
+| `J 800` | 822–862 MHz | the LTE 800 duplex gap (822–831, nothing sends there) and the phones' band (832–862) |
+| `J 900` | 870–924 MHz | GSM 900 phones (880–915) and the gap 916–924 |
+| `J 868` | 863.5–869.5 MHz | alarms, meters, remotes (SRD) |
+| `J 433` | 430.5–436.5 MHz | car keys, gates (weak: the antenna is made for 868 MHz) |
+
+The base stations' bands (791–821, 925–960 MHz) are left out: near a mast
+they are full without any jammer. **Out of reach**: jammers only on
+1800 / 2100 / 2600 MHz, Wi-Fi or GPS.
+
+- RADIO > JAM > # (the list shows the background check `ON` / `OFF`), #
+  again: checks continuously. Line 1 how full the fullest band is
+  (percent), line 2 `   OK` or the jammed band (`J 900`), the arcs the
+  fill (3 from 60 %, 2 from 30 %, 1 from 10 %); a beep (silent mode: the
+  backlight) when a jammer appears. ✱ leaves, radio off.
+- **Long #** in the list: background check every 10 minutes `ON` /
+  `OFF` (two sweeps, ~0.3 s of radio, ~8 µA on average; off after a
+  reset). A jammer found opens RADIO > JAM with the band and beeps.
+- A single phone in a call or the dongle fills a few percent of a band at
+  most; only a jammer reaches 60 %. Not tested with a real jammer (owning
+  or using one is illegal); checked for false alarms only.
+- **High current, resets on a weaker battery (2026-11-26):** JAM is the
+  hungriest radio function: the receiver on, a calibration on every one
+  of the 110 channels and the CPU busy at 12 MHz, about 20 mA. On the
+  user's watch it worked a few times, then the watch reset; RLOG showed
+  `SUS` (the supply supervisor: the CR2032 dipped under the load). The
+  receiver is now idle between the 20 Hz ticks (about half the average
+  current), but the peak stays. Kept as a possible function as it is
+  (user); if it is needed: wait for calibration and RSSI in low-power
+  sleep instead of busy loops, refuse to scan (`BATT`) on a low battery
+  voltage, or a fresh battery.
 
 ### The arcs `(((` (since 2026-10-27, user's design)
 

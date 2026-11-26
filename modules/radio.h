@@ -49,6 +49,9 @@
 #if defined(CONFIG_MOD_RADIO_KEYS) && defined(RADIO_SET_SMPL)
 #define RADIO_KEYS              /* the watch as a key remote for the PC */
 #endif
+#ifdef CONFIG_MOD_RADIO_JAM
+#define RADIO_JAM               /* jammer detector, no dongle needed */
+#endif
 #if defined(CONFIG_MOD_RADIO_CTRL) && defined(RADIO_SET_WBSL)
 #define RADIO_CTRL              /* remote for devices with their own radio */
 #endif
@@ -73,6 +76,7 @@ struct radio_fn {
     void (*lup)(void);
     void (*ldown)(void);
     void (*updown)(void);
+    uint8_t own_radio;          /* 1: no link to the dongle (JAM) */
 };
 
 /* the function ended by itself (done, failed): radio off, the arcs off,
@@ -97,8 +101,16 @@ extern uint8_t radio_bg;
    is closed) */
 void radio_page_alert(void);
 
+/* open RADIO at the function fn and beep, once the menu is closed */
+struct radio_fn;
+void radio_alert(const struct radio_fn *fn);
+
 #ifdef RADIO_SYNC
 extern const struct radio_fn radio_fn_sync;     /* modules/sync.c */
+#endif
+#ifdef RADIO_JAM
+extern const struct radio_fn radio_fn_jam;      /* modules/jam.c */
+void radio_jam_init(void);
 #endif
 #ifdef RADIO_CTRL
 /* quick access of the remote: ✱ + UP or # + DOWN held (from the menu

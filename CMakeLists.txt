@@ -84,6 +84,7 @@ set(source_files
     modules/weather.c
     modules/sync.c
     modules/radio.c
+    modules/jam.c
     drivers/rflink.c
     drivers/wbsl.c
 
