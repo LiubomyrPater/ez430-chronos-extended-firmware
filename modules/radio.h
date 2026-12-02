@@ -27,7 +27,7 @@
 
 /* All radio functions use one protocol, chosen in make config:
    RADIO_SET_SMPL  TI's SimpliciTI (drivers/rflink.c, ~7 KB): SYNC,
-                   RANGE, KEYS;
+                   RANGE, CLICK;
    RADIO_SET_WBSL  the protocol of radio flashing (drivers/wbsl.c,
                    ~1 KB): SYNC, RANGE. */
 #ifdef CONFIG_MOD_RADIO

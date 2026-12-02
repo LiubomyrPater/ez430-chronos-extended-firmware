@@ -14,13 +14,13 @@ kit's USB dongle and its stock firmware.
 | SYNC (time, event list) | yes, one fast session | yes, [radio-time-sync.md](radio-time-sync.md) |
 | RANGE | yes | yes |
 | INFO (messages from the computer and devices) | yes, with a background check every 5 minutes | yes, # only, the computer only |
-| KEYS | not possible: the computer sees no data from the watch | yes |
+| CLICK | not possible: the computer sees no data from the watch | yes |
 | CTRL (remote for devices) | yes | no (the devices use the WBSL radio settings) |
 | JAM (jammer detector) | yes | yes (no dongle; builds the WBSL driver in) |
 
 Each function can be left out (`make config` RADIO_SYNC, RADIO_RANGE,
 RADIO_KEYS, all on by default). Sizes with the user's other modules
-(EVENT, LEVEL, RLOG, …), SimpliciTI: SYNC alone 99.6 %, SYNC + KEYS
+(EVENT, LEVEL, RLOG, …), SimpliciTI: SYNC alone 99.6 %, SYNC + CLICK
 without RLOG 97.9 %, all three do not fit with LEVEL and RLOG (92.8 %
 without both, the test firmware of 2026-10-20). WBSL with SYNC and RANGE
 and all of the user's modules: 82.6 %.
@@ -70,10 +70,10 @@ of ~9 packets (repeats included). At the edge of the range WBSL shows
 more; compare the dBm at the same place instead (the transmit power is
 the same, +1 dBm).
 
-### KEYS (SimpliciTI only)
+### CLICK (SimpliciTI only; was KEYS)
 
-The watch as a key remote: `ChronosTool.py keys [UP DOWN NUM]`, then
-RADIO > KEYS > #. UP, DOWN and # press keys on the computer (xdotool key
+The watch as a key remote: `ChronosTool.py click [UP DOWN NUM]`, then
+RADIO > CLICK > #. UP, DOWN and # press keys on the computer (xdotool key
 names, default `Prior Next F5`: previous / next page or slide, start the
 slide show); line 1 shows the button sent last. The watch sends
 `[0x02, key, sequence, 0]` (# 0x20, UP 0x30, DOWN 0x40, as TI's PPt
@@ -146,8 +146,9 @@ For devices with their own 868 MHz radio (the settings of
   sequence number (repeats are the same press) and may also check the
   RSSI of the watch.
 - First device planned: the EGR control module (its own CC1101 radio, three modes on UP / DOWN / both).
-- KEYS (the computer, SimpliciTI) and CTRL (devices, WBSL) are the two
-  remotes; KEYS keeps its name for now.
+- CLICK (the computer, SimpliciTI) and CTRL (devices, WBSL) are the two
+  remotes. CLICK was called KEYS until 2026-12-02 (the make config option
+  is still RADIO_KEYS; `ChronosTool.py keys` still works).
 
 ### JAM: jammer detector (since 2026-11-26, kept as an optional function)
 
@@ -197,7 +198,7 @@ they are full without any jammer. **Out of reach**: jammers only on
 - All three **blinking** on the clock screen: INFO messages kept.
 - **Growing** one per second, then all off: a radio function at work —
   INFO from the largest arc (on the clock: the background check is on),
-  the others from the smallest (LINK, FIND, waiting in SYNC, KEYS).
+  the others from the smallest (LINK, FIND, waiting in SYNC, CLICK).
 - RANGE with a link: signal bars as above.
 - In the menu the entry RADIO blinks its three arcs like every entry
   blinks its icon.
@@ -209,14 +210,14 @@ they are full without any jammer. **Out of reach**: jammers only on
   lost, −80 dBm at 2–3 m; in another room far away many repeats,
   sessions of 2–70 packets, new sessions found within 0–9 s, back near
   the dongle steady again by itself.
-- 2026-10-20, SimpliciTI set: SYNC, RANGE and KEYS from the RADIO list
-  (KEYS: # reloaded the browser page with F5; slides still to try).
+- 2026-10-20, SimpliciTI set: SYNC, RANGE and CLICK from the RADIO list
+  (CLICK: # reloaded the browser page with F5; slides still to try).
 
 ## How it works
 
 - `modules/radio.c`: the list (`fns[]` of `struct radio_fn` in
   `modules/radio.h`: name, start, every second, buttons, stop), the link
-  for the chosen protocol, the timeout, RANGE and KEYS;
+  for the chosen protocol, the timeout, RANGE and CLICK;
   `radio_fn_end()` when a function is done by itself. SYNC is in
   `modules/sync.c`. New functions are added to `fns[]`.
 - `modules/radio.h` turns the make config choice into `RADIO_SET_SMPL` /
@@ -244,7 +245,7 @@ they are full without any jammer. **Out of reach**: jammers only on
 The dongle never starts a link on its own (only as a simulated BlueRobin
 heart rate strap, a closed protocol), and over WBSL it cannot pass data
 from the watch to the computer. A beacon the watch just listens to, or
-KEYS over WBSL, need own dongle firmware (MSP430F5509 + CC1101, flashed
+CLICK over WBSL, need own dongle firmware (MSP430F5509 + CC1101, flashed
 with the kit's USB programmer through the 4-pin adapter, after reading
 out the stock firmware).
 An RTL-SDR stick on the computer could also listen to the watch.

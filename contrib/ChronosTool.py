@@ -611,14 +611,14 @@ class CBM:
         self.spl_stop()
 
     def spl_keys( self, keys ):
-        """RADIO > KEYS of the watch (SimpliciTI set): a key remote. The
+        """RADIO > CLICK of the watch (SimpliciTI set): a key remote. The
         watch sends [0x02, key, sequence, 0] in the dongle's data mode for
         UP (0x30), DOWN (0x40) and # (0x20); the access point keeps the
         last packet (BM_GetData), a new sequence number is a new press.
         The keys are pressed with xdotool (X11)."""
         names = { 0x30: keys[0], 0x40: keys[1], 0x20: keys[2] }
         self.spl_start()
-        print("Open RADIO > KEYS on the watch and press #. Ctrl+C stops.")
+        print("Open RADIO > CLICK on the watch and press #. Ctrl+C stops.")
         print("UP: %s, DOWN: %s, #: %s" % tuple( keys ))
         stale = bytes( self.spl_getdata() )     # left from an earlier session
         last_seq = None
@@ -1150,7 +1150,7 @@ q""")
 from optparse import OptionParser
 
 usage = """
-       %prog [options] rfbsl|prg|sync|info|range|keys|accel|wbsltest [<arguments> ...]
+       %prog [options] rfbsl|prg|sync|info|range|click|accel|wbsltest [<arguments> ...]
 
        %prog [options] rfbsl <firmware file>
        prg   = rfbsl followed by sync
@@ -1166,7 +1166,7 @@ usage = """
                                                   message per line (default
                                                   info.txt next to config.h,
                                                   log info.log)
-       %prog [options] keys [UP DOWN NUM]         RADIO > KEYS (SimpliciTI),
+       %prog [options] click [UP DOWN NUM]        RADIO > CLICK (SimpliciTI),
                                                   xdotool key names, default
                                                   Prior Next F5
 
@@ -1293,8 +1293,8 @@ elif command in ( "info", "page" ):
         open( path, "w" ).close()
     bm = CBM( opt.device )
     bm.page_watch( path, log, radio_protocol() )
-elif command == "keys":
-    need_smpl( "keys" )
+elif command in ( "click", "keys" ):
+    need_smpl( "click" )
     keys = args[1:4] if len( args ) >= 4 else [ "Prior", "Next", "F5" ]
     bm = CBM( opt.device )
     bm.spl_keys( keys )

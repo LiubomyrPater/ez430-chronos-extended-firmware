@@ -45,7 +45,7 @@
      acknowledges each; after a second without one it looks for the
      dongle again (the computer starts a new session).
 
-   KEYS (SimpliciTI only: over WBSL the computer cannot see data from the
+   CLICK, was KEYS (SimpliciTI only: over WBSL the computer cannot see data from the
    watch): the watch as a key remote. UP, DOWN and # send [0x02, key,
    sequence, 0], the computer presses keys (default Page Up, Page Down,
    F5); line 1 shows the button sent last. */
@@ -316,7 +316,7 @@ static const struct radio_fn radio_fn_range = {
 
 #endif /* RADIO_RANGE */
 
-/* ------------------------------ KEYS ------------------------------- */
+/* ------------------------------ CLICK ------------------------------ */
 
 #ifdef RADIO_KEYS
 
@@ -363,7 +363,7 @@ static void keys_down(void)
 }
 
 static const struct radio_fn radio_fn_keys = {
-    "KEYS", &keys_start, &radio_anim_step, &keys_num, &keys_up, &keys_down,
+    "CLICK", &keys_start, &radio_anim_step, &keys_num, &keys_up, &keys_down,
     NULL
 };
 
