@@ -46,7 +46,6 @@ set(source_files
     drivers/acc.c
     drivers/buzzer.c
     drivers/display.c
-    drivers/temperature.c
     drivers/rtca.c
     drivers/rtc_dst.c
     drivers/ports.c
@@ -65,16 +64,12 @@ set(source_files
     modules/battery.c
     modules/alarm.c
     modules/event.c
-    modules/music.c
     modules/reset.c
-    modules/tide.c
-    modules/temperature.c
     modules/clock.c
     modules/hashutils.c
     modules/otp.c
     modules/stopwatch.c
     modules/level.c
-    modules/flyback.c
     modules/githash.c
     modules/backlight.c
     modules/altitude.c

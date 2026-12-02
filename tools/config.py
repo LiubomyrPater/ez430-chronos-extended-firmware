@@ -146,27 +146,6 @@ DATA["CONFIG_BATTERY_MONITOR"] = {
     "help": "Measures the battery voltage under load at start and once a day at 12:00 and shows a warning symbol on the clock screen when it is low (on below 2.60 V, blinking below 2.30 V).",
 }
 
-# TEMPERATURE SENSOR DRIVER ##################################################
-
-DATA["TEXT_TEMPERATURE"] = {
-    "name": "Temperature sensor driver",
-    "type": "info"
-}
-
-DATA["CONFIG_TEMPERATURE_OFFSET"] = {
-    "name": "Compensation offset",
-    "type": "text",
-    "default": "-260",
-    "ifndef": True,
-    "help": "Compensate the sensor raw output value with this offset",
-}
-
-DATA["CONFIG_TEMPERATURE_METRIC"] = {
-    "name": "Show in degrees C",
-    "default": False,
-    "help": "Show in degrees C if enabled, F otherwise.",
-}
-
 # AUTOMATICALLY GENERATED MODULE LIST ########################################
 
 DATA["TEXT_MODULES"] = {

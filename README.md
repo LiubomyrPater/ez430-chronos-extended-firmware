@@ -6,7 +6,6 @@ GENERAL INFORMATION
 Forked from: [github.com/BenjaminSoelberg/openchronos-ng-elf](https://github.com/BenjaminSoelberg/openchronos-ng-elf)
 
 Changes:
-* Added flyback module (see flyback.c for some usage information)
 * Added githash module to show githash of current build
 * Added backlight module
 * Added altitude module (black and white PCB pressure sensors supported): relative altimeter and air pressure, see [docs/features/altimeter.md](docs/features/altimeter.md)

@@ -81,7 +81,6 @@
 #include "drivers/pmm.h"
 #include "drivers/rf1a.h"
 #include "drivers/rtca.h"
-#include "drivers/temperature.h"
 #include "drivers/battery.h"
 #include "drivers/utils.h"
 #include "drivers/wdt.h"
@@ -239,12 +238,6 @@ void init_application(void)
     /* first measurement under load right after start (the backlight
        flashes briefly) */
     battery_load_measurement();
-#endif
-
-#ifdef CONFIG_MOD_TEMPERATURE
-    /* drivers/temperature: only needed by the TEMP module (one ADC
-       conversion) */
-    temperature_init();
 #endif
 
 }
