@@ -37,13 +37,7 @@
 #include "drivers/display.h"
 #include "drivers/timer.h"
 #include "drivers/buzzer.h"
-#include "drivers/bmp_as.h"
-
-#ifdef CONFIG_MOD_ACCELEROMETER
-/* the fork's ACC module drives the same SPI and power pins with the
-   CMA3000 driver of the black PCB */
-#error "LEVEL and the Accelerometer module cannot be enabled together"
-#endif
+#include "drivers/acc.h"
 
 #define RATE            16      /* samples per second (8 until 2026-10-15:
                                    twice the samples, ~1.4x less noise) */
@@ -246,7 +240,7 @@ static void level_sample(enum sys_message msg)
     int16_t v[3];
     uint8_t i, moved = 0;
 
-    if (!level_ok || !bmp_as_read(&v[0], &v[1], &v[2])) {
+    if (!level_ok || !acc_read(&v[0], &v[1], &v[2])) {
         level_ok = 0;
         level_display();
         return;
@@ -333,8 +327,8 @@ static void level_activate(void)
     cal_load();
     state = MEASURE;
     level_beeped = 0;
-    level_ok = bmp_as_start(BMP_AS_RANGE_2G, BMP_AS_BW_31HZ)
-               && bmp_as_read(&v[0], &v[1], &v[2]);
+    level_ok = acc_start(ACC_BW_31HZ)
+               && acc_read(&v[0], &v[1], &v[2]);
     for (i = 0; i < 3; i++) {
         acc[i] = accf[i] = (int32_t)v[i] << 10;
         f[i] = v[i] << 4;
@@ -352,7 +346,7 @@ static void level_deactivate(void)
 {
     timer0_destroy_prog_timer();
     sys_messagebus_unregister_all(&level_sample);
-    bmp_as_stop();
+    acc_stop();
     display_chars(0, LCD_SEG_L2_3_0, NULL, BLINK_OFF);
     display_symbol(0, LCD_SYMB_AVERAGE, SEG_OFF | BLINK_OFF);
     display_clear(0, 1);

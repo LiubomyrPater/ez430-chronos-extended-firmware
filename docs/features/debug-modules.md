@@ -18,7 +18,7 @@ Modules register with `menu_add_debug_entry()` instead of
 
 | Screen | Module | What it shows | Result of the experiment |
 |---|---|---|---|
-| AXYZ | `acctest` | one accelerometer axis in mg, UP/DOWN switch X/Y/Z | BMA250 driver checked ([accelerometer.md](accelerometer.md)) |
+| AXYZ | `acctest` | one accelerometer axis in mg, UP/DOWN switch X/Y/Z; line 1 left: `b` BMA250 (white PCB), `c` CMA3000 (black PCB) | BMA250 checked, CMA3000 not ([accelerometer.md](accelerometer.md)) |
 | BUZZ | `buzztest` | UP/DOWN play every note, line 1 octave and note | from the fork: find the loudest notes |
 | SEG | `segtest` | DOWN/UP step through the LCD symbols, number in line 1 | found kcal/km/mi for the alarm's Sunday |
 | CRASH | `crashtest` | # software BOR (like a brownout), long # watchdog password violation (PUC) | clock back at once with the time, BOOT on the 4th reset in a minute |

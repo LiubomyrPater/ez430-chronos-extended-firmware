@@ -1,7 +1,8 @@
 # Spirit level (LEVEL)
 
-`modules/level.c`, uses the BMA250 driver
-([accelerometer.md](accelerometer.md)). Added and checked on the watch on
+`modules/level.c`, uses the accelerometer driver of both PCBs
+([accelerometer.md](accelerometer.md); on the black PCB not checked, there
+one count of the sensor is ~18 mm/m and the averaging gives ~5–10 mm/m). Added and checked on the watch on
 2026-10-04 (calibration survives flashing, signs as described below). Since
 2026-10-14 the calibration waits 4 s instead of 2 s and shows the count.
 

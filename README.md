@@ -16,7 +16,8 @@ Changes:
 
 Further changes of this fork (radio flashing with Python 3 and distribution
 toolchains, time set when flashing, backlight in menus, relative altimeter,
-daylight saving time for Ukraine)
+daylight saving time for Ukraine, one firmware for the white and the
+black PCB)
 are documented in [docs/features/](docs/features/README.md); ideas for
 future work are in [docs/ideas/](docs/ideas/).
 

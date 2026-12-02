@@ -31,22 +31,24 @@
 #include "menu.h"
 
 #include "drivers/display.h"
-#include "drivers/bmp_as.h"
+#include "drivers/acc.h"
 
 static uint8_t acctest_axis;    /* 0 = X, 1 = Y, 2 = Z */
-static uint8_t acctest_ok;
+static uint8_t acctest_ok;     /* the chip, ACC_NONE: error */
 
 static void acctest_show(enum sys_message msg)
 {
     int16_t v[3];
 
-    if (!acctest_ok || !bmp_as_read(&v[0], &v[1], &v[2])) {
+    if (!acctest_ok || !acc_read(&v[0], &v[1], &v[2])) {
         acctest_ok = 0;
         display_chars(0, LCD_SEG_L1_3_0, " ERR", SEG_SET);
         display_clear(0, 2);
         return;
     }
 
+    /* the chip: b = BMA250 (white PCB), c = CMA3000 (black PCB) */
+    display_char(0, LCD_SEG_L1_3, " BC"[acctest_ok], SEG_SET);
     display_char(0, LCD_SEG_L1_0, "XYZ"[acctest_axis], SEG_SET);
     /* +-2 g range: 3.91 mg per count */
     _printf(0, LCD_SEG_L2_4_0, "%4s", (int32_t)v[acctest_axis] * 391 / 100);
@@ -62,7 +64,7 @@ static void acctest_updown(void)
 static void acctest_activate(void)
 {
     display_chars(0, LCD_SEG_L1_3_0, "----", SEG_SET);
-    acctest_ok = bmp_as_start(BMP_AS_RANGE_2G, BMP_AS_BW_8HZ);
+    acctest_ok = acc_start(ACC_BW_8HZ);
     display_clear(0, 1);
     menu_arrows(acctest_ok);
     acctest_show(SYS_MSG_NONE);
@@ -72,7 +74,7 @@ static void acctest_activate(void)
 static void acctest_deactivate(void)
 {
     sys_messagebus_unregister_all(&acctest_show);
-    bmp_as_stop();
+    acc_stop();
     menu_arrows(0);
     display_clear(0, 1);
     display_clear(0, 2);

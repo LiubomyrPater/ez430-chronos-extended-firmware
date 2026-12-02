@@ -72,7 +72,7 @@
 
 /* Driver */
 #include "drivers/display.h"
-#include "drivers/vti_as.h"
+#include "drivers/acc.h"
 #include "drivers/ps.h"
 #include "drivers/radio.h"
 #include "drivers/buzzer.h"
@@ -101,12 +101,6 @@ void handle_events(void)
     if (timer0_last_event) {
         msg |= timer0_last_event << 7;
         timer0_last_event = TIMER0_EVENT_NONE;
-    }
-
-    /* drivers/accelerometer */
-    if(as_last_interrupt){
-        msg |= SYS_MSG_AS_INT;
-        as_last_interrupt = 0;
     }
 
     /* menu system */
@@ -215,13 +209,8 @@ void init_application(void)
     radio_reset();
     radio_powerdown();
 
-#ifdef CONFIG_MOD_ACCELEROMETER
-    // ---------------------------------------------------------------------
-    // Init acceleration sensor
-    as_init();
-#else
-    as_disconnect();
-#endif
+    /* acceleration sensor off, pins low */
+    acc_stop();
 
     // ---------------------------------------------------------------------
     // Init buttons

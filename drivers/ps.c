@@ -35,8 +35,6 @@ volatile uint8_t ps_last_interrupt;
 static uint8_t ps_ok;
 // Global flag set if Bosch sensors are used
 static uint8_t bmp_used;
-// Global flag set if VTI sensors are used
-static uint8_t vti_used;
 // Count clients interested in pressure measurements
 static uint8_t ps_users;
 
@@ -49,24 +47,18 @@ static uint8_t ps_users;
 void ps_init(void)
 {
 	bmp_used = 0;
-	vti_used = 0;
 	ps_ok = 0;
 	ps_users = 0;
 
-#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
     if (bmp_ps_init()) {
 		ps_ok = 1;
         bmp_used = 1;
 		return;
 	}
-#endif
-#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
 	if (vti_ps_init()) {
 		ps_ok = 1;
-		vti_used = 1;
 		return;
 	}
-#endif
 }
 
 // **********************************************************************
@@ -81,13 +73,9 @@ void ps_measure(void)
 		return;
 
 	if (bmp_used) {
-#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
 		bmp_ps_measure();
-#endif
 	} else {
-#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
 		vti_ps_measure();
-#endif
 	}
 }
 
@@ -144,13 +132,9 @@ uint8_t ps_get_last_interrupt(void)
 
 uint8_t ps_handle_interrupt(void) {
 	if (bmp_used) {
-#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
 		return bmp_ps_handle_interrupt();
-#endif
 	} else {
-#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
 		return vti_ps_handle_interrupt();
-#endif
 	}
 	return 0;
 }
@@ -163,13 +147,9 @@ uint8_t ps_handle_interrupt(void) {
 // **********************************************************************
 uint32_t ps_get_pa(void) {
 	if (bmp_used) {
-#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
 		return bmp_ps_get_pa();
-#endif
 	} else {
-#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
 		return vti_ps_get_pa();
-#endif
 	}
 	return 0;
 }
@@ -183,13 +163,9 @@ uint32_t ps_get_pa(void) {
 // **********************************************************************
 int16_t ps_get_temp(void) {
 	if (bmp_used) {
-#ifdef CONFIG_PRESSURE_BUILD_BOSCH_PS
 		return (int16_t)bmp_ps_get_temp() - 2732;
-#endif
 	} else {
-#ifdef CONFIG_PRESSURE_BUILD_VTI_PS
 		return (int16_t)vti_ps_get_temp() - 2732;
-#endif
 	}
 	return 0;
 }

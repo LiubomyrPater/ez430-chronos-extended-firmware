@@ -16,7 +16,7 @@ Documentation of implemented features. Each feature was checked on the watch bef
 | [Arrows for UP/DOWN](ui-arrows.md) | ▲▼ on while UP/DOWN change or scroll something (edit modes, stopwatch, battery) |
 | [Setting the time and date](time-setting.md) | own menu entry SEt:dt at the end of the menu, not long ✱ on the clock, saving without changes keeps the seconds |
 | [Debug modules](debug-modules.md) | test screens of the experiments (AXYZ, RLOG, AWAKE, …) under Debug in `make config`, off by default |
-| [Accelerometer](accelerometer.md) | BMA250 driver for the white PCB |
+| [Accelerometer](accelerometer.md) | one driver for both PCBs: BMA250 (white), CMA3000 (black, not checked) |
 | [Spirit level](level.md) | LEVEL: tilt in mm/m on both axes, beep when level along 12–6, calibration by turning 180° |
 | [Days until the new year](new-year-countdown.md) | third clock screen (#): next year and days until it |
 | [Clock back after a reset](boot-after-reset.md) | BOOT waits only after a battery change, flashing, RESET or a crash loop; otherwise the clock comes right back with the time kept |

@@ -30,10 +30,6 @@
 #include "timer.h"
 #include "utils.h"
 
-#ifdef CONFIG_MOD_ACCELEROMETER
-#include "vti_as.h"
-#endif
-
 #ifdef CONFIG_MOD_ALTITUDE
 #include "ps.h"
 #endif
@@ -222,13 +218,6 @@ void PORT2_ISR(void)
             start_timer0_20hz();
         }
     }
-
-    /* Handle accelerometer */
-    #ifdef CONFIG_MOD_ACCELEROMETER
-    /* Check if accelerometer interrupt flag */
-    if ((P2IFG & AS_INT_PIN) == AS_INT_PIN)
-        as_last_interrupt = 1;
-    #endif
 
     #ifdef USE_PRESSURE_SENSOR
 	ps_store_last_interrupt();
