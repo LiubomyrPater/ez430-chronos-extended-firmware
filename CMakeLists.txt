@@ -45,7 +45,6 @@ set(source_files
     drivers/battery.c
     drivers/vti_as.c
     drivers/bmp_as.c
-    drivers/infomem.c
     drivers/buzzer.c
     drivers/display.c
     drivers/temperature.c

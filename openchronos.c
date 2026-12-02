@@ -258,11 +258,6 @@ void init_application(void)
     temperature_init();
 #endif
 
-#ifdef CONFIG_INFOMEM
-    if (infomem_ready() == -2) {
-        infomem_init(INFOMEM_C, INFOMEM_C + 2 * INFOMEM_SEGMENT_SIZE);
-    }
-#endif
 }
 
 #ifdef CONFIG_RUNLOOP_INDICATOR
