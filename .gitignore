@@ -27,8 +27,6 @@ githash.h
 ### Private events of the scheduler (see events.example.txt) ###
 events.txt
 events_table.h
-page.txt
-page.log
 info.txt
 info.log
 
