@@ -17,7 +17,9 @@ Further changes of this fork (radio flashing with Python 3 and distribution
 toolchains, time set when flashing, backlight in menus, relative altimeter,
 daylight saving time for Ukraine, one firmware for the white and the
 black PCB)
-are documented in [docs/features/](docs/features/README.md); ideas for
+are documented in [docs/features/](docs/features/README.md) (user manual:
+[English](docs/manual/chronos-manual.en.pdf),
+[Ukrainian](docs/manual/chronos-manual.uk.pdf)); ideas for
 future work are in [docs/ideas/](docs/ideas/).
 
 INTRODUCTION

@@ -23,6 +23,7 @@ openchronos.hex
 openchronos.txt
 output.map
 githash.h
+build/manual/
 
 ### Private events of the scheduler (see events.example.txt) ###
 events.txt

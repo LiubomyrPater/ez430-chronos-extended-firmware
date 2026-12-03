@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>eZ430-Chronos: user manual</title>
+<!-- Source of the English user manual. Build the PDFs: python3 tools/manual.py
+     <lcd .../> and <lcdmap/> are drawn by tools/manual.py as pictures of
+     the watch's display. Keep it in step with docs/features/. -->
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "DejaVu Sans", "Noto Sans", sans-serif; font-size: 9.6pt;
+       line-height: 1.42; color: #1d1d1d; }
+h1 { font-size: 22pt; margin: 0 0 4mm; color: #123; }
+h2 { font-size: 14pt; margin: 7mm 0 2mm; padding-bottom: 1mm;
+     border-bottom: 2px solid #2c5d63; color: #1f4448; break-after: avoid; }
+h3 { font-size: 11pt; margin: 4mm 0 1.5mm; color: #1f4448; break-after: avoid; }
+p { margin: 1.4mm 0; }
+ul, ol { margin: 1.2mm 0 1.2mm 0; padding-left: 6mm; }
+li { margin: 0.6mm 0; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #b9c4c4; padding: 1.1mm 1.8mm; vertical-align: top;
+         text-align: left; }
+th { background: #e4eded; font-weight: bold; }
+td.n { text-align: center; width: 7mm; font-weight: bold; color: #c0392b; }
+code, .k { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; }
+.k { border: 1px solid #8a9a9a; border-radius: 3px; padding: 0 1.2mm;
+     background: #f3f6f6; white-space: nowrap; }
+.screens { display: flex; flex-wrap: wrap; gap: 3mm 5mm; margin: 2mm 0;
+           break-inside: avoid; }
+figure.screen { margin: 0; width: 52mm; text-align: center; break-inside: avoid; }
+figure.screen svg { width: 100%; height: auto; }
+figcaption { font-size: 8.2pt; color: #3a4a4a; line-height: 1.25; margin-top: 0.6mm; }
+.map { text-align: center; margin: 2mm 0; }
+.map svg { width: 105mm; height: auto; }
+.note { background: #fbf3e4; border-left: 3px solid #d35400; padding: 1.5mm 3mm;
+        margin: 2mm 0; break-inside: avoid; }
+.cover { height: 250mm; display: flex; flex-direction: column;
+         justify-content: center; text-align: center; }
+.cover .sub { font-size: 12pt; color: #3a4a4a; }
+.cover .lcdbig svg { width: 100mm; height: auto; }
+.toc { columns: 2; column-gap: 8mm; }
+.toc p { margin: 0.5mm 0; }
+.page { break-before: page; }
+.small { font-size: 8.4pt; color: #3a4a4a; }
+figure.arcfig { margin: 0; width: 15mm; text-align: center; display: inline-block;
+                vertical-align: top; }
+figure.arcfig svg { width: 11mm; height: auto; }
+.arcrow { display: flex; align-items: center; gap: 1.5mm; margin: 1mm 0 2.5mm;
+          break-inside: avoid; }
+.arcrow .then { color: #6a7a7a; font-size: 11pt; }
+.arcrow .what { margin-left: 4mm; flex: 1; }
+th figure.arcfig { width: auto; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ cover -->
+<div class="cover">
+  <h1>eZ430-Chronos</h1>
+  <p class="sub">User manual of the <b>chronos-project</b> firmware<br>
+  (a fork of openchronos-ng-elf)</p>
+  <div class="lcdbig"><lcd l1="1230" l2="03-12" on="col1 bell" width="380" /></div>
+  <p class="sub">TI eZ430-Chronos watch, 868 MHz, white and black PCB<br>
+  Firmware as of December 2026</p>
+</div>
+
+<!-- ============================================================ contents -->
+<h2 style="break-before: page">Contents</h2>
+<div class="toc">
+<p>1. About this manual, all modules</p>
+<p>2. Buttons</p>
+<p>3. Display</p>
+<p>4. Clock — the home screen</p>
+<p>5. Menu</p>
+<p>6. Backlight</p>
+<p>7. Silent mode</p>
+<p>8. SET:DT — date and time</p>
+<p>9. ALTI — altimeter and air pressure</p>
+<p>10. METEO — pressure and temperature</p>
+<p>11. STOP — stopwatch</p>
+<p>12. ALARM — alarm</p>
+<p>13. EVENT — event reminders</p>
+<p>14. BATT — battery</p>
+<p>15. LEVEL — spirit level</p>
+<p>16. RESET, the BOOT screen, flashing</p>
+<p>17. RADIO — radio functions</p>
+<p>18. OTP — two-factor codes</p>
+<p>19. GIT — firmware version</p>
+<p>20. DEBUG — debug modules</p>
+<p>21. make config settings</p>
+<p>22. Commands on the computer</p>
+<p>23. Troubleshooting</p>
+</div>
+
+<!-- ============================================================ 1 -->
+<h2>1. About this manual, all modules</h2>
+<p>This manual describes the firmware of this project for the TI eZ430-Chronos watch.
+The firmware is made of modules. Each module is switched on or off on the computer
+before building (<code>make config</code>, section 21), and the watch's menu holds only
+the modules that are on. The watch's memory (32 KB) does not fit all of them at once,
+so the set is chosen to suit the wearer.</p>
+<table>
+<tr><th>In the menu</th><th>Module</th><th>Section</th></tr>
+<tr><td>—</td><td>clock: time, date, year, days until the new year (home screen)</td><td>4</td></tr>
+<tr><td>SET:DT</td><td>setting the date and time (comes with the clock)</td><td>8</td></tr>
+<tr><td>—</td><td>backlight, silent mode</td><td>6, 7</td></tr>
+<tr><td>ALTI</td><td>relative altimeter and air pressure</td><td>9</td></tr>
+<tr><td>METEO</td><td>pressure and temperature</td><td>10</td></tr>
+<tr><td>STOP</td><td>stopwatch with laps</td><td>11</td></tr>
+<tr><td>ALARM</td><td>alarm on chosen days of the week</td><td>12</td></tr>
+<tr><td>EVENT</td><td>reminders of birthdays and other events</td><td>13</td></tr>
+<tr><td>BATT</td><td>battery charge and voltage</td><td>14</td></tr>
+<tr><td>LEVEL</td><td>spirit level</td><td>15</td></tr>
+<tr><td>RESET</td><td>restart for radio flashing</td><td>16</td></tr>
+<tr><td>RADIO</td><td>SYNC, INFO, RANGE, CTRL, CLICK, JAM</td><td>17</td></tr>
+<tr><td>OTP</td><td>Google Authenticator codes</td><td>18</td></tr>
+<tr><td>GIT</td><td>firmware version</td><td>19</td></tr>
+<tr><td>DEBUG</td><td>debug modules</td><td>20</td></tr>
+</table>
+<p>The same firmware runs on both versions of the watch: the <b>white PCB</b> (Bosch
+BMP085 and BMA250 sensors) and the <b>black PCB</b> (VTI SCP1000 and CMA3000). The watch
+finds its sensors at start. The firmware has not been tested on a black PCB.</p>
+<p>The watch shows English names in capital letters, e.g. <b>ALARM</b>; the 7-segment digits
+cannot show more.</p>
+<p><b>In the pictures of the display:</b> dark — on, <span style="color:#d35400"><b>orange</b></span> — blinking,
+pale — off (drawn so you can see where everything is).</p>
+
+<!-- ============================================================ 2 -->
+<h2>2. Buttons</h2>
+<p>Five buttons: two on the left, three on the right.</p>
+<table>
+<tr><th>Button</th><th>Where</th><th>Main use</th></tr>
+<tr><td><span class="k">✱</span> (STAR)</td><td>left, top</td><td>from a module — to the clock; from the clock — the menu; in the menu — open the module</td></tr>
+<tr><td><span class="k">#</span> (NUM)</td><td>left, bottom</td><td>the module's action: start, switch on, confirm, next field</td></tr>
+<tr><td><span class="k">UP</span> ▲</td><td>right, top</td><td>previous / more</td></tr>
+<tr><td><span class="k">BL</span> (light)</td><td>right, middle</td><td>backlight</td></tr>
+<tr><td><span class="k">DOWN</span> ▼</td><td>right, bottom</td><td>next / less; on the BOOT screen — radio flashing</td></tr>
+</table>
+<p>A <b>long press</b> means holding the button for about 1 second, written as
+"long <span class="k">#</span>", "long <span class="k">✱</span>".</p>
+<h3>General rules</h3>
+<ul>
+<li><span class="k">✱</span> in any module goes back to the clock. Modules that run in the background
+(stopwatch, altimeter) keep running.</li>
+<li><span class="k">✱</span> on the clock opens the menu at the module used last.</li>
+<li>Long <span class="k">✱</span> on the clock — silent mode (no sound); in the menu — leave the menu.</li>
+<li>Long <span class="k">#</span> — the module's second action: settings, reset, calibration.</li>
+<li><b>▲▼ on</b> — UP/DOWN change or scroll something on this screen. No arrows — UP/DOWN do
+nothing here.</li>
+<li>In lists <span class="k">DOWN</span> is the next entry, <span class="k">UP</span> the previous one;
+lists wrap around.</li>
+<li>In an edit mode (date and time, alarm): <span class="k">#</span> — next field,
+<span class="k">UP</span>/<span class="k">DOWN</span> change the blinking value (hold over 1 s for fast steps,
+10 per second), long <span class="k">#</span> — save (short beep), <span class="k">✱</span> — leave without saving.</li>
+<li>After 10 s without a button the menu and edit modes close by themselves (without saving).</li>
+<li>While an alarm or a reminder rings, any button only stops it and does nothing else.</li>
+</ul>
+
+<!-- ============================================================ 3 -->
+<h2 style="break-before: page">3. Display</h2>
+<p>The LCD has two lines of digits and a set of symbols. Below everything is on; the
+numbers are explained in the table.</p>
+<div class="map"><lcdmap/></div>
+<table>
+<tr><th>No.</th><th>Element</th><th>Meaning in this firmware</th></tr>
+<tr><td class="n">1</td><td>AM / PM</td><td>12-hour time format</td></tr>
+<tr><td class="n">2</td><td>arrows ▲ ▼</td><td>on — UP/DOWN act; always on in the menu; blinking on the clock — the ALTI altimeter runs in the background; in ALTI — the sign of the altitude</td></tr>
+<tr><td class="n">3</td><td>line 1, 4 digits</td><td>time, the module's value</td></tr>
+<tr><td class="n">4</td><td>colon and points of line 1</td><td>the colon of the time (may blink every second); point: event date <code>24.08</code>, temperature <code>21.5</code></td></tr>
+<tr><td class="n">5</td><td>° (degree)</td><td>temperature in METEO</td></tr>
+<tr><td class="n">6</td><td>% , ft</td><td>% — battery charge (BATT), band fill (JAM); ft unused</td></tr>
+<tr><td class="n">7</td><td>k m i, /s /h</td><td>m — metres in the altimeter; the rest unused</td></tr>
+<tr><td class="n">8</td><td>heart</td><td>an event today or in the next days (EVENT)</td></tr>
+<tr><td class="n">9</td><td>stopwatch</td><td>the stopwatch runs (blinking)</td></tr>
+<tr><td class="n">10</td><td>® (record)</td><td>icon of the debug module RLOG</td></tr>
+<tr><td class="n">11</td><td>bell</td><td>alarm on; blinking — silent mode</td></tr>
+<tr><td class="n">12</td><td>arcs ")))"</td><td>radio: all three blinking — INFO messages waiting; growing one by one — the radio is at work; in RANGE and CTRL — signal level or transmit power</td></tr>
+<tr><td class="n">13</td><td>line 2, 5 digits and a half digit "1" on the left</td><td>date, names, values; the half digit shows only "1"</td></tr>
+<tr><td class="n">14</td><td>colons and point of line 2</td><td>stopwatch <code>mm:ss:cc</code>; point — battery voltage <code>2.95</code></td></tr>
+<tr><td class="n">15</td><td>kcal km mi</td><td>Sunday among the alarm's days</td></tr>
+<tr><td class="n">16</td><td>TOTAL AVG MAX</td><td>AVG — in LEVEL (averaging)</td></tr>
+<tr><td class="n">17</td><td>battery</td><td>on the clock: on — replace the battery soon, blinking — battery empty; always on in BATT</td></tr>
+</table>
+<h3>Letters on 7-segment digits</h3>
+<p>A digit has seven bars, so some letters look like other characters:
+<b>S</b> like 5, <b>Z</b> like 2, <b>G</b> like 9, <b>V</b> like u, <b>X</b> like H, <b>D</b> like d, <b>B</b> like b.
+Lower case letters are not shown (blank). Below: <code>MENU</code>, <code>RADIO</code> and
+<code>SYNC</code> as the watch shows them.</p>
+<div class="screens">
+<lcd l1="MENU" l2="RADIO" on="up down arc1 arc2 arc3" blink="arc1 arc2 arc3" note="Menu, RADIO selected: its icon (the arcs) blinks" />
+<lcd l1="    " l2="SYNC" on="up down" note="RADIO, SYNC selected in the list" />
+</div>
+
+<!-- ============================================================ 4 -->
+<h2>4. Clock — the home screen</h2>
+<p>The clock is the home screen. <span class="k">✱</span> from any module, long <span class="k">✱</span>
+in the menu and 10 s without a button in the menu all lead back to it. The clock is not in
+the menu list.</p>
+<h3>Three screens: the <span class="k">#</span> button</h3>
+<div class="screens">
+<lcd l1="1230" l2="03-12" on="col1" note="1: time and date DD-MM (or MM-DD, section 21)" />
+<lcd l1="2026" l2="  THU" note="2: year and day of the week" />
+<lcd l1="2027" l2="  29D" note="3: next year and days until it" />
+</div>
+<ul>
+<li><span class="k">#</span> switches the screens in turn (on release).</li>
+<li><span class="k">UP</span> or <span class="k">DOWN</span> on the first screen: seconds instead of the date
+(press again for the date).</li>
+<li>Days of the week: SUN, MON, TUE, WED, THU, FRI, SAT. New year: <code>1d</code> on 31 December,
+<code>365d</code> on 1 January.</li>
+<li>The time and date are not changed on this screen but in the menu entry <b>SET:DT</b> (section 8).
+The time is also set by radio flashing and by RADIO › SYNC.</li>
+<li>Daylight saving time, when switched on in <code>make config</code>, changes by itself at the
+chosen hours (e.g. EU rules, last Sunday of March and of October).</li>
+</ul>
+<h3>Status symbols on the clock</h3>
+<div class="screens">
+<lcd l1="0715" l2="03-12" on="col1 bell heart" blink="heart" note="Alarm on; an event in the next days (heart blinks slowly)" />
+<lcd l1="2215" l2="03-12" on="col1 bell batt arc1 arc2 arc3" blink="bell arc1 arc2 arc3" note="Silent mode (bell blinks), battery low, INFO messages waiting" />
+</div>
+<table>
+<tr><th>Symbol</th><th>On</th><th>Blinking</th></tr>
+<tr><td>bell</td><td>alarm on</td><td>silent mode (section 7); while ringing — on any screen</td></tr>
+<tr><td>heart</td><td>an event today, not marked done yet</td><td>slowly (1 s / 1 s) — an event in the next days</td></tr>
+<tr><td>battery</td><td>voltage under load below 2.60 V — replace soon</td><td>below 2.30 V — empty</td></tr>
+<tr><td>three arcs</td><td>—</td><td>unread INFO messages</td></tr>
+<tr><td>arcs one by one</td><td colspan="2">growing from the largest — the background INFO check is on (every 5 min)</td></tr>
+<tr><td>▲ ▼</td><td colspan="2">blinking — the ALTI altimeter runs in the background (section 9)</td></tr>
+<tr><td>stopwatch</td><td colspan="2">blinking — the stopwatch runs in the background</td></tr>
+</table>
+
+<!-- ============================================================ 5 -->
+<h2>5. Menu</h2>
+<div class="screens">
+<lcd l1="MENU" l2="ALARM" on="up down bell" blink="bell" note="ALARM selected; the module's icon blinks" />
+<lcd l1="MENU" l2="SETDT" on="up down l2col0" note="The last entry: SET:DT" />
+</div>
+<ul>
+<li><span class="k">✱</span> on the clock opens the menu at the module used last (the first time at the first one).</li>
+<li><span class="k">DOWN</span> — next entry, <span class="k">UP</span> — previous, around in a circle.</li>
+<li><span class="k">✱</span> (on release) — open the selected module; long <span class="k">✱</span>
+or 10 s without a button — back to the clock.</li>
+<li>The selected entry blinks its icon: STOP — stopwatch, ALARM — bell, EVENT — heart,
+BATT — battery, RADIO — arcs, ALTI — "m".</li>
+<li>From one module to another: <span class="k">✱</span> (clock), <span class="k">✱</span> (menu at the last module),
+<span class="k">UP</span>/<span class="k">DOWN</span>, <span class="k">✱</span>.</li>
+</ul>
+<p>Order of the entries (only the modules that are on): <b>ALTI, METEO, STOP, ALARM, EVENT, BATT,
+LEVEL, RESET, RADIO, OTP, GIT, DEBUG, SET:DT</b>.</p>
+
+<!-- ============================================================ 6 -->
+<h2>6. Backlight (BL)</h2>
+<ul>
+<li>On the clock it is on <b>while BL is held</b>.</li>
+<li>Switched on with BL in the menu or a module, it stays on until you are back on the
+clock, then 1–2 s more.</li>
+<li>After 10 s without a button it goes off; BL switches it on again.</li>
+<li>Alarms and reminders blink the backlight together with the sound.</li>
+</ul>
+<p class="small">The Backlight module in <code>make config</code>; without it the light is on only while BL is pressed.</p>
+
+<!-- ============================================================ 7 -->
+<h2>7. Silent mode</h2>
+<ul>
+<li><b>Long <span class="k">✱</span> on the clock</b> switches the sound of the whole watch off or on.
+A short beep confirms the sound is on again.</li>
+<li>While the sound is off the bell blinks on the clock.</li>
+<li>Alarms, reminders and radio signals then only blink the backlight
+(half a second per beep, until a button or 30 s).</li>
+<li>After a reset (RESET, battery change) the sound is on again.</li>
+</ul>
+
+<!-- ============================================================ 8 -->
+<h2>8. SET:DT — date and time</h2>
+<div class="screens">
+<lcd l1="1230" l2="03-12" on="col1 up down" blink="l1d3 l1d2" note="Editing: the hours blink" />
+</div>
+<ul>
+<li>Menu › <b>SET:DT</b> (the last entry) › <span class="k">✱</span>: the edit mode starts right away.</li>
+<li><span class="k">#</span> — next field: hours → minutes → year → month → day → 12/24 h.</li>
+<li><span class="k">UP</span>/<span class="k">DOWN</span> change the value, long <span class="k">#</span> saves,
+<span class="k">✱</span> leaves without saving. Saving without a change keeps the seconds.</li>
+<li>Rarely needed: the time is set by radio flashing and by RADIO › SYNC.</li>
+</ul>
+
+<!-- ============================================================ 9 -->
+<h2>9. ALTI — altimeter and air pressure</h2>
+<div class="screens">
+<lcd l1="  12" l2=" 1013" on="up m" note="12 m above the zero point, 1013 hPa" />
+<lcd l1="1230" l2="03-12" on="col1 up" blink="up" note="Clock: altimeter in the background, above zero" />
+</div>
+<ul>
+<li>Opening it switches the altimeter on; the current altitude becomes the zero point. Line 1 —
+altitude in metres from it: ▲ above, ▼ below, no arrow — at zero (±0.5 m).
+Line 2 — pressure in hPa; <span class="k">UP</span>/<span class="k">DOWN</span> — mmHg.
+<code>ERR 0</code> — the sensor does not answer.</li>
+<li><span class="k">✱</span> — to the clock, the altimeter keeps running. The clock blinks the arrows:
+slowly — on which side of zero you are, fast — you are moving back towards zero
+(a change of at least 1 m in 10 s).</li>
+<li>Long <span class="k">#</span> — switch it off (<code>----</code>); <span class="k">#</span> — on again with a new zero point.</li>
+<li>The altitude is relative: the weather changes the pressure, so over hours the reading drifts
+(~8 m per hPa). A new value every 2 s; in the background the altimeter doubles the standby
+consumption — switch it off when not needed.</li>
+</ul>
+
+<!-- ============================================================ 10 -->
+<h2>10. METEO — pressure and temperature</h2>
+<div class="screens">
+<lcd l1=" 245" l2=" 1013" on="dp0 deg" note="24.5 °C, 1013 hPa" />
+</div>
+<ul>
+<li>Line 1 — the pressure sensor's temperature with tenths (on the wrist the body's warmth,
+not the air), line 2 — pressure in hPa; <span class="k">UP</span>/<span class="k">DOWN</span> — mmHg.</li>
+<li>A new value every 2 s, only while the screen is open: nothing runs in the background.
+<code>----</code> until the first value, <code>ERR</code> — no sensor.</li>
+<li>About 1 KB smaller than ALTI; both can be on together.</li>
+</ul>
+
+<!-- ============================================================ 11 -->
+<h2>11. STOP — stopwatch</h2>
+<div class="screens">
+<lcd l1="LP 2" l2="031245" on="up down l2col1 l2col0 stopwatch" blink="stopwatch" note="Running, 2 laps recorded" />
+<lcd l1="STOP" l2="031245" on="up down l2col1 l2col0" note="Stopped" />
+<lcd l1="LP 1" l2="010520" on="up down l2col1 l2col0" note="Stopped, showing lap 1" />
+</div>
+<table>
+<tr><th>Button</th><th>Action</th></tr>
+<tr><td><span class="k">#</span></td><td>start / stop</td></tr>
+<tr><td><span class="k">UP</span> or <span class="k">DOWN</span> while running</td><td>record a lap (up to 10)</td></tr>
+<tr><td><span class="k">UP</span>/<span class="k">DOWN</span> while stopped</td><td>scroll the laps (DOWN — next)</td></tr>
+<tr><td>long <span class="k">#</span> while stopped</td><td>reset to zero</td></tr>
+<tr><td><span class="k">✱</span></td><td>to the clock; the stopwatch keeps running (its icon blinks)</td></tr>
+</table>
+<p>Line 2: up to 20 minutes <code>minutes:seconds:hundredths</code>, then <code>hours:minutes:seconds</code>.
+After 20 hours it starts again from zero. Laps after the tenth overwrite the tenth.</p>
+
+<!-- ============================================================ 12 -->
+<h2>12. ALARM — alarm</h2>
+<div class="screens">
+<lcd l1="0700" l2="12345 " on="col1 bell" note="07:00, Monday to Friday, on" />
+<lcd l1="0700" l2="123456" on="col1 bell kcal km mi" note="Every day: days 1–6 and Sunday (kcal km mi)" />
+<lcd l1="0700" l2="123456" on="col1 up down" blink="l1d3 l1d2" note="Editing: the hours blink" />
+</div>
+<ul>
+<li>Line 1 — alarm time, line 2 — days of the week: Monday to Saturday are the digits
+<b>1–6</b>, Sunday is <b>kcal km mi</b>. A day that is shown rings.</li>
+<li><span class="k">#</span> — alarm on / off (bell on — on).</li>
+<li><b>Long <span class="k">#</span></b> — edit: hours → minutes → day 1 → … → day 7.
+<span class="k">#</span> — next field. For the time UP/DOWN change the value. For a day
+<span class="k">UP</span> switches it on, <span class="k">DOWN</span> off, and the cursor moves on to the next
+day. Long <span class="k">#</span> — save, <span class="k">✱</span> — leave without saving.</li>
+<li>Rings up to 30 s with the backlight blinking. Any button stops it.</li>
+<li>No day on — it never rings, even with the bell on.</li>
+<li>Kept in flash memory: survives RESET, a battery change and flashing. After the first start:
+07:00, Monday to Friday, off.</li>
+</ul>
+
+<!-- ============================================================ 13 -->
+<h2>13. EVENT — event reminders</h2>
+<p>Birthdays and other events are written into the file <code>events.txt</code> on the computer and
+built into the firmware (or sent over RADIO › SYNC without flashing).</p>
+<div class="screens">
+<lcd l1="3112" l2="NY   " on="dp1 heart" blink="l2d4 l2d3 l2d2 l2d1 l2d0" note="At the event's time: date, text blinking, melody plays" />
+<lcd l1="1503" l2="BDAY " on="dp1 up down" note="Browsing the events" />
+<lcd l1="  ? " l2="CLEAR" blink="l2d4 l2d3 l2d2 l2d1 l2d0" note="Long #: clear the done marks" />
+</div>
+<h3>At the time of an event</h3>
+<ul>
+<li>The watch opens EVENT by itself: line 1 — the date <code>DD.MM</code>, line 2 — the text (blinking);
+for up to 30 s the event's melody (or the plain beep) plays with the backlight.</li>
+<li><span class="k">#</span> — done: no more reminders today.</li>
+<li><span class="k">UP</span> or <span class="k">DOWN</span> (or 30 s without a button) — remind again in an hour
+(every hour until midnight).</li>
+<li><span class="k">✱</span> — also snooze for an hour, then the clock.</li>
+<li>If the menu or an edit mode is open, the reminder waits until it is closed.</li>
+<li><b>Days before</b> (N days, set in <code>make config</code>, 0 — off): at the event's time a short beep
+and the date blinks; any button or 30 s ends it, no snooze.</li>
+</ul>
+<h3>Browsing the events (menu › EVENT)</h3>
+<ul>
+<li>Opens at the nearest event (today's first, also those already passed).
+<span class="k">DOWN</span> — next, <span class="k">UP</span> — previous, around in a circle.</li>
+<li>Heart at today's event: on — still to come, blinking — its time has passed but it is not
+marked done, off — done.</li>
+<li><span class="k">#</span> on an open event of today — done.</li>
+<li>Long <span class="k">#</span>: <code>CLEAR</code> blinks, <span class="k">#</span> — all of today's events are open again;
+<span class="k">UP</span>/<span class="k">DOWN</span> or 10 s — cancel.</li>
+</ul>
+<h3>The events file</h3>
+<p>Line format: <code>DD.MM[.YYYY]  HH:MM  TEXT  [MELODY]</code>, e.g.
+<code>15.03  09:00  BDAY  birthday</code>. Without a year — every year (29.02 only in leap years),
+with a year — once. TEXT — up to 5 Latin letters and digits, also <code>- _ = ?</code>.
+MELODY: <code>birthday</code>, <code>newyear</code>;
+none — the plain beep. Up to 64 events in the firmware, 36 over SYNC. Example:
+<code>events.example.txt</code>.</p>
+
+<!-- ============================================================ 14 -->
+<h2>14. BATT — battery</h2>
+<div class="screens">
+<lcd l1="  90" l2="L 295" on="pct up down l2dp batt" note="90 % left, 2.95 V under load" />
+<lcd l1="328D" l2="L 295" on="up down l2dp batt" note="UP/DOWN: days until replacement" />
+</div>
+<ul>
+<li>Opening it measures for about 1 s (dashes): first under load (the backlight flashes briefly),
+then at rest.</li>
+<li>Line 1 — charge left in percent; <span class="k">UP</span>/<span class="k">DOWN</span> — days until replacement
+(percent × expected battery life, 365 days by default).</li>
+<li>Line 2 (if "Show voltage" is on in <code>make config</code>) — the voltage: <code>L</code> under load,
+<span class="k">#</span> — at rest.</li>
+<li>Estimated from the CR2032 discharge curve: 3.00 V — 100 %, 2.90 V — 80 %, 2.85 V — 50 %,
+2.80 V — 30 %, 2.60 V — 10 %. Cold and load change the reading.</li>
+<li>The watch measures at start and every day at 12:00 by itself; the battery symbol on the
+clock — section 4.</li>
+</ul>
+
+<!-- ============================================================ 15 -->
+<h2>15. LEVEL — spirit level</h2>
+<p>The watch as a spirit level: the tilt of the surface it lies on, on its back.</p>
+<div class="screens">
+<lcd l1="  12" l2="-  3" on="avg" note="12–6 o'clock: +12 mm/m, 9–3 o'clock: −3 mm/m; AVG — settled" />
+<lcd l1="----" l2="----" note="Not lying on its back (tilted over ~45°)" />
+<lcd l1="CAL1" l2=" --  " note="Calibration: 4 s to put the watch down" />
+</div>
+<ul>
+<li>Line 1 — tilt along the <b>12–6 o'clock</b> axis in mm/m, "+" — 12 o'clock higher.</li>
+<li>Line 2 — along the <b>9–3 o'clock</b> axis, "+" — 3 o'clock higher.</li>
+<li>1 mm/m is 1 mm per metre (0.057°). Range ±999 mm/m.</li>
+<li><b>AVG</b> blinks while the average still gets longer and stays on when the value has
+settled (~4 s after the last movement) — read it then.</li>
+<li>A short beep when line 1 is within ±3 mm/m (≈ ±0.2°); again after leaving ±6 mm/m.</li>
+</ul>
+<h3>Calibration (long <span class="k">#</span>)</h3>
+<p>Corrects the mounting of the sensor in the case (e.g. after the back cover was off).
+The surface does not have to be level.</p>
+<ol>
+<li>Long <span class="k">#</span> → <code>CAL1</code>: 4 s to put the watch down (one dash per second),
+then 8 s of measuring (dashes blink) and a beep.</li>
+<li>At <code>CAL2</code> / <code>180</code>: turn the watch by 180° <b>on the same spot</b>
+(along a ruler or an edge) and press <span class="k">#</span>. Again 4 s + 8 s, beep.</li>
+</ol>
+<p><span class="k">✱</span> during calibration cancels it, the old values stay. The calibration is kept in
+flash memory. Accuracy after calibration ±1–2 mm/m; for precise readings let the watch cool
+down off the wrist. The black PCB's sensor is coarser: ~5–10 mm/m.</p>
+
+<!-- ============================================================ 16 -->
+<h2>16. RESET, the BOOT screen, flashing</h2>
+<ul>
+<li>Menu › <b>RESET</b> › <span class="k">#</span> — restart and stop on the <b>BOOT</b> screen.
+The time is kept.</li>
+<li><b>BOOT screen</b>: any button except DOWN — start the watch; <span class="k">DOWN</span> — radio flashing mode.</li>
+<li>BOOT waits only after a battery change (time 2021-01-01 00:00 — set it), after flashing,
+RESET or four crashes within a minute. After other resets (battery dip, watchdog) the clock
+comes right back with the time.</li>
+</ul>
+<h3>Flashing over radio</h3>
+<ol>
+<li>On the computer: <code>make radio-install</code>, then Enter.</li>
+<li>On the watch: menu › RESET › <span class="k">#</span>, on the BOOT screen <span class="k">DOWN</span>
+(or hold DOWN and press # on RESET).</li>
+<li>After ~30 s the script prints <code>Done!</code>; press any button except DOWN on BOOT.
+The watch gets the computer's time.</li>
+</ol>
+<p>A broken transfer leaves the display dark: just run <code>make radio-install</code> again
+without touching the watch. The alarm and the level calibration survive flashing, an event
+list sent over SYNC does not.</p>
+
+<!-- ============================================================ 17 -->
+<h2>17. RADIO — radio functions</h2>
+<p>Functions with the kit's USB dongle (868 MHz) and other devices. All of them use one protocol,
+chosen in <code>make config</code>: <b>WBSL</b> (the radio flashing protocol, the default, ~1 KB) or
+<b>SimpliciTI</b> (TI's protocol, ~7 KB). Each function can be switched on or off on its own.</p>
+<table>
+<tr><th>Function</th><th>WBSL</th><th>SimpliciTI</th></tr>
+<tr><td>SYNC — time and events from the computer</td><td>yes, one fast session</td><td>yes</td></tr>
+<tr><td>INFO — messages</td><td>yes, with a background check; from the computer and devices</td><td>yes, the computer only, # only</td></tr>
+<tr><td>RANGE — range test</td><td>yes</td><td>yes</td></tr>
+<tr><td>CTRL — remote for devices</td><td>yes</td><td>no</td></tr>
+<tr><td>CLICK — remote for the computer</td><td>no</td><td>yes</td></tr>
+<tr><td>JAM — jammer detector</td><td>yes</td><td>yes</td></tr>
+</table>
+<div class="screens">
+<lcd l1="    " l2="SYNC" on="up down" note="The list: UP/DOWN choose" />
+<lcd l1=" OFF" l2="JAM" on="up down" note="JAM: background check off" />
+<lcd l1=" -62" l2="  100" on="arc1 arc2 arc3" note="RANGE: −62 dBm, 100 % answered" />
+</div>
+<h3>How to use</h3>
+<ol>
+<li>Menu › <b>RADIO</b>: the function's name in line 2, <span class="k">UP</span>/<span class="k">DOWN</span> choose.
+The radio is off while choosing.</li>
+<li><span class="k">#</span> — enter and start it. Inside a function UP/DOWN are its own buttons.
+SimpliciTI: <code>LINK</code> first while the watch links to the dongle (up to 30 s), <code>FAIL</code> if it could not.</li>
+<li><span class="k">✱</span> — radio off, back to the clock (RADIO opens at the list again next time).
+A function also ends by itself when done, or after 10 min without a button (<code>OFF</code>).
+<span class="k">#</span> then starts it again.</li>
+</ol>
+<h3>The arcs ")))" in radio</h3>
+<p>The arcs show three things: <b>movement</b> — the radio is at work, <b>how many</b> — a level,
+<b>blinking</b> — unread messages.</p>
+<div class="arcrow">
+<arcs on="" /><span class="then">→</span><arcs on="arc1" /><span class="then">→</span>
+<arcs on="arc1 arc2" /><span class="then">→</span><arcs on="arc1 arc2 arc3" /><span class="then">→ …</span>
+<div class="what"><b>Growing from the smallest</b>, one step per second, then again: the radio is at
+work — linking to the dongle (<code>LINK</code>), finding it (<code>FIND</code>), waiting in SYNC, CLICK.</div>
+</div>
+<div class="arcrow">
+<arcs on="" /><span class="then">→</span><arcs on="arc3" /><span class="then">→</span>
+<arcs on="arc3 arc2" /><span class="then">→</span><arcs on="arc1 arc2 arc3" /><span class="then">→ …</span>
+<div class="what"><b>Growing from the largest</b>: receiving INFO messages. The same on the clock
+while the background INFO check is on (every 5 min).</div>
+</div>
+<div class="arcrow">
+<arcs on="arc1 arc2 arc3" blink="arc1 arc2 arc3" />
+<div class="what"><b>All three blinking</b> on the clock: unread INFO messages (RADIO › INFO).</div>
+</div>
+<table>
+<tr><th>Level</th><th>no arc</th><th><arcs on="arc1" /></th><th><arcs on="arc1 arc2" /></th><th><arcs on="arc1 arc2 arc3" /></th></tr>
+<tr><td>RANGE — signal of the dongle</td><td>no link</td><td>below −75 dBm</td><td>from −75 dBm</td><td>from −60 dBm</td></tr>
+<tr><td>CTRL — transmit power</td><td>—</td><td>−30 dBm (only nearby)</td><td>0 dBm</td><td>+12 dBm (full)</td></tr>
+<tr><td>JAM — band fill</td><td>under 10 %</td><td>from 10 %</td><td>from 30 %</td><td>from 60 % (jammer)</td></tr>
+</table>
+
+<h3>SYNC — time and event list from the computer</h3>
+<ul>
+<li>On the computer: <code>python3 contrib/ChronosTool.py sync events.txt</code>
+(without a file — the time only). On the watch: RADIO › SYNC › <span class="k">#</span>.</li>
+<li>WBSL: the watch looks for the dongle (<code>FIND</code>), receives (<code>RECV</code>), shows
+<code>EV 1</code>… for the events and <code>DONE</code> with the new time — in under a second.
+SimpliciTI: <code>LINK</code>, <code>WAIT</code>, then the same.</li>
+<li><code>FAIL</code> — no link or a command was not taken (the script names the reason). An event list
+sent over SYNC is used until the next flashing.</li>
+</ul>
+
+<h3>INFO — messages from the computer and from devices</h3>
+<ul>
+<li>The watch asks "anything for me?" and whoever has news answers: the computer through the dongle
+or (WBSL) a device with its own radio, e.g. <code>BOIL E4</code> — the boiler, error E4.</li>
+<li>The <b>last 3 messages</b> are kept. RADIO › INFO: line 1 — their number
+(<code>----</code> — none), line 2 — the oldest, scrolling when long.
+<span class="k">#</span> — read (delete) and show the next; without messages
+<span class="k">#</span> checks now (<code>FIND</code>, then the messages or <code>NONE</code>).</li>
+<li>WBSL: <b>long <span class="k">#</span></b> — background check every 5 min <code>ON</code>/<code>OFF</code>
+(off after a reset). A new message opens INFO with a beep.</li>
+<li>On the computer: <code>python3 contrib/ChronosTool.py info</code> watches the file
+<code>info.txt</code>; every line written into it (up to 32 characters) is one message.</li>
+</ul>
+
+<h3>RANGE — range test</h3>
+<ul>
+<li>On the computer <code>python3 contrib/ChronosTool.py range</code> (Ctrl+C stops), on the watch
+RADIO › RANGE › <span class="k">#</span>.</li>
+<li>Line 1 — signal strength in dBm (<code>----</code> — no answer), line 2 — seconds answered of the
+last 10 in percent. Arcs: 3 from −60 dBm, 2 from −75 dBm, 1 weaker.</li>
+<li>A double beep — link lost (3 s without an answer). <span class="k">#</span> — count the percentage anew.</li>
+</ul>
+
+<h3>CTRL — remote for devices (WBSL)</h3>
+<ul>
+<li>For devices with their own 868 MHz radio on the settings of the WBSL protocol.
+RADIO › CTRL › <span class="k">#</span>.</li>
+<li><span class="k">UP</span>, <span class="k">DOWN</span>, <span class="k">UP</span>+<span class="k">DOWN</span> together — three commands
+(on release). The watch repeats the command until a device answers (<code>OK</code>, short beep)
+or 2 s pass (<code>FAIL</code>, low beep).</li>
+<li><b>Transmit power</b> decides which devices hear it: 1 arc −30 dBm (only next to the watch),
+2 arcs 0 dBm, 3 arcs +12 dBm. Long <span class="k">UP</span>/<span class="k">DOWN</span> change it. Entering CTRL
+always starts at the lowest.</li>
+<li><b>Quick access at full power</b> (e.g. a gate), on the clock screen only: hold
+<span class="k">✱</span> and press <span class="k">UP</span>, or hold <span class="k">#</span> and press <span class="k">DOWN</span>,
+or hold <span class="k">UP</span>+<span class="k">DOWN</span> together for 1 s (the third command). The command
+repeats while the buttons are held, until an answer (beep) or 10 s.</li>
+</ul>
+
+<h3>CLICK — remote for the computer (SimpliciTI)</h3>
+<ul>
+<li>On the computer <code>python3 contrib/ChronosTool.py click</code>, on the watch RADIO › CLICK › <span class="k">#</span>.</li>
+<li><span class="k">UP</span>, <span class="k">DOWN</span> and <span class="k">#</span> press keys on the computer
+(by default Page Up, Page Down, F5 — slides back and forward, start the show); line 1 — the button sent last.</li>
+<li>No acknowledgement: the script prints every press.</li>
+</ul>
+
+<h3>JAM — jammer detector</h3>
+<ul>
+<li>Is somebody nearby jamming phones or radio devices? The watch listens to four bands:
+<code>J 800</code> (LTE 800), <code>J 900</code> (GSM 900), <code>J 868</code> (alarms, meters),
+<code>J 433</code> (car keys, gates). No dongle needed, the watch sends nothing.</li>
+<li>RADIO › JAM › <span class="k">#</span> — check continuously. Line 1 — how full the fullest band is in %,
+line 2 — <code>OK</code> or the jammed band; a beep when a jammer appears.</li>
+<li>Long <span class="k">#</span> in the list — background check every 10 min <code>ON</code>/<code>OFF</code>.</li>
+</ul>
+<div class="note"><b>Caution:</b> JAM draws the most current (~20 mA). On a battery that is not
+new the watch may restart (the time is kept). Jammers only on 1800/2100/2600 MHz, Wi-Fi or GPS
+are out of the watch's reach.</div>
+
+<!-- ============================================================ 18 -->
+<h2>18. OTP — two-factor codes</h2>
+<div class="screens">
+<lcd l1=" 482" l2="  917" note="Code 482917" />
+</div>
+<ul>
+<li>Six-digit Google Authenticator codes (TOTP): three digits in line 1, three in line 2,
+a new code every 30 s.</li>
+<li><span class="k">UP</span>/<span class="k">DOWN</span> — another key (if there are several). With the sound option
+on in <code>make config</code>, <span class="k">#</span> switches a beep on each new code.</li>
+<li>The keys (base32) and the offset from UTC are entered in <code>make config</code>. The keys are
+stored in the firmware in the clear. The codes are right only when the watch's time is exact.</li>
+<li>Takes ~3.3 KB of memory.</li>
+</ul>
+
+<!-- ============================================================ 19 -->
+<h2>19. GIT — firmware version</h2>
+<div class="screens">
+<lcd l1=" 83E" l2=" 08C3" note="Commit 83e08c3" />
+</div>
+<p>Seven characters of the commit the firmware was built from: three in line 1, four in line 2.
+A <code>-</code> at the end — there were uncommitted changes when it was built. Compare with
+<code>git log --oneline -1</code> on the computer.</p>
+
+<!-- ============================================================ 20 -->
+<h2>20. DEBUG — debug modules</h2>
+<p>Test screens of experiments, off by default (the Debug part of <code>make config</code>).
+With any of them on, the menu has a <b>DEBUG</b> entry: line 1 <code>DBG</code>, UP/DOWN choose the
+module, <span class="k">#</span> opens it.</p>
+<table>
+<tr><th>Screen</th><th>Shows</th></tr>
+<tr><td>AXYZ</td><td>acceleration of one axis in mg; UP/DOWN — X/Y/Z; on the left <code>b</code> — white PCB, <code>c</code> — black</td></tr>
+<tr><td>BUZZ</td><td>every note of the piezo buzzer</td></tr>
+<tr><td>RLOG</td><td>the last 8 restarts with cause and time; DOWN — older, long # — clear</td></tr>
+<tr><td>AWAKE</td><td>microseconds per second the CPU is awake</td></tr>
+<tr><td>CRASH</td><td>restart test: # — like a battery dip, long # — like the watchdog</td></tr>
+<tr><td>SEG</td><td>the display's symbols one by one</td></tr>
+<tr><td>WBSL, BSL</td><td>radio protocol test, copy of the radio boot loader</td></tr>
+<tr><td>KNOCK, TAP, WIRE, GEST, BLOW</td><td>experiments with the piezo, gestures and pressure</td></tr>
+</table>
+
+<!-- ============================================================ 21 -->
+<h2>21. make config settings</h2>
+<p><code>make config</code> on the computer opens the settings menu; after a change run
+<code>make</code> and flash. Besides switching modules on and off:</p>
+<table>
+<tr><th>Setting</th><th>What it sets</th><th>Default</th></tr>
+<tr><td>DST (daylight saving time)</td><td>automatic switching; rule zone (1 US, 2 Mexico, 3 Brazil, 4 EU, 5 Australia, 6 New Zealand) and the hours of the switch in spring and autumn (e.g. Ukraine: zone 4, 3 and 4)</td><td>off</td></tr>
+<tr><td>Clock correction (ppm)</td><td>correction of the crystal, "+" if the watch runs fast (section 23)</td><td>0</td></tr>
+<tr><td>Clock: Blinking colon</td><td>the colon of the time blinks every second</td><td>yes</td></tr>
+<tr><td>Clock: AM PM Time</td><td>12-hour format from start (also in SET:DT)</td><td>no</td></tr>
+<tr><td>Clock: Display month first</td><td>date MM-DD instead of DD-MM</td><td>no</td></tr>
+<tr><td>Battery: Show voltage</td><td>voltage in line 2 of BATT</td><td>no</td></tr>
+<tr><td>Battery: Expected battery life</td><td>battery life in days for the days shown in BATT</td><td>365</td></tr>
+<tr><td>Events: file, Remind days before</td><td>events file; how many days before to remind (0 — no)</td><td>events.txt, 1</td></tr>
+<tr><td>Radio: SimpliciTI</td><td>radio protocol: SimpliciTI instead of WBSL</td><td>no (WBSL)</td></tr>
+<tr><td>Radio: SYNC, RANGE, INFO, CTRL, CLICK, JAM</td><td>the functions in the list</td><td>all</td></tr>
+<tr><td>OTP: keys, offset, sound</td><td>code keys, offset from UTC, beep on a new code</td><td>—</td></tr>
+<tr><td>Button long press time</td><td>duration of a long press, in 1/20 s</td><td>20 (1 s)</td></tr>
+<tr><td>Debug</td><td>debug modules (section 20)</td><td>off</td></tr>
+</table>
+
+<!-- ============================================================ 22 -->
+<h2>22. Commands on the computer</h2>
+<p>In the project folder (Linux; setup — <code>docs/new-machine.md</code> and <code>docs/tools.md</code>).
+For radio the kit's dongle must be plugged in.</p>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>make config</code></td><td>choose modules and settings (writes <code>config.h</code>)</td></tr>
+<tr><td><code>make</code></td><td>build the firmware; the ROM line shows the memory used</td></tr>
+<tr><td><code>make radio-install</code></td><td>flash over radio and set the time (section 16)</td></tr>
+<tr><td><code>make usb-install</code></td><td>flash with the USB programmer (when radio does not work)</td></tr>
+<tr><td><code>python3 contrib/ChronosTool.py sync [events.txt]</code></td><td>time and event list (RADIO › SYNC)</td></tr>
+<tr><td><code>python3 contrib/ChronosTool.py info</code></td><td>messages from <code>info.txt</code> (RADIO › INFO)</td></tr>
+<tr><td><code>python3 contrib/ChronosTool.py range</code></td><td>range test (RADIO › RANGE)</td></tr>
+<tr><td><code>python3 contrib/ChronosTool.py click</code></td><td>remote for the computer (RADIO › CLICK)</td></tr>
+<tr><td><code>python3 tools/manual.py</code></td><td>build this manual (PDF)</td></tr>
+</table>
+
+<!-- ============================================================ 23 -->
+<h2>23. Troubleshooting</h2>
+<table>
+<tr><th>You see</th><th>What to do</th></tr>
+<tr><td>Dark display after flashing</td><td>the transfer broke off: <code>make radio-install</code> again, do not touch the watch</td></tr>
+<tr><td>The BOOT screen</td><td>any button except DOWN; after a battery change set the time (SET:DT or SYNC)</td></tr>
+<tr><td>The watch restarted by itself</td><td>the time is kept; happens more often on an old battery under load (JAM, backlight, sound). Check BATT</td></tr>
+<tr><td>Battery symbol on the clock</td><td>on — replace soon, blinking — replace now</td></tr>
+<tr><td>Bell blinks, no sound</td><td>silent mode: long ✱ on the clock</td></tr>
+<tr><td>Three arcs blink</td><td>messages waiting: RADIO › INFO</td></tr>
+<tr><td>SYNC shows FAIL or FIND forever</td><td>is the script running on the computer and the dongle plugged in? ✱ and try again</td></tr>
+<tr><td>A module is not in the menu</td><td>it is off: switch it on in <code>make config</code>, build and flash (if memory runs out, switch another off)</td></tr>
+<tr><td>LEVEL not at zero on a level surface</td><td>calibrate (long #), section 15</td></tr>
+<tr><td>The watch runs fast or slow</td><td>flash (sets the time), leave the time alone for 1–2 weeks, compare with an exact clock:
+ppm = seconds / days × 11.6 ("+" if fast); enter it in Clock correction and flash</td></tr>
+</table>
+<p class="small">More about every function in <code>docs/features/</code> of the repository.</p>
+
+</body>
+</html>
