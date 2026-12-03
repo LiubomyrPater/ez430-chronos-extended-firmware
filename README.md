@@ -1,130 +1,159 @@
-[![Build with MSP430 GCC](https://github.com/ra1fh/openchronos-ng-elf/actions/workflows/build.yml/badge.svg)](https://github.com/ra1fh/openchronos-ng-elf/actions/workflows/build.yml)
+openchronos-ng-elf for the TI eZ430-Chronos
+===========================================
 
-GENERAL INFORMATION 
-===================
+Open source firmware for the **TI eZ430-Chronos** sports watch (CC430F6137,
+868/915 MHz), built from modules you choose before building. This fork
+continues [ra1fh/openchronos-ng-elf](https://github.com/ra1fh/openchronos-ng-elf)
+with new modules, radio functions that work with the kit's own USB dongle,
+support for both hardware versions of the watch and a user manual.
 
-Forked from: [github.com/BenjaminSoelberg/openchronos-ng-elf](https://github.com/BenjaminSoelberg/openchronos-ng-elf)
+**User manual (PDF):** [English](docs/manual/chronos-manual.en.pdf) — every module and mode, the
+buttons, a map of the display and pictures of the screens.
 
-Changes:
-* Added githash module to show githash of current build
-* Added backlight module
-* Added altitude module (black and white PCB pressure sensors supported): relative altimeter and air pressure, see [docs/features/altimeter.md](docs/features/altimeter.md)
-* Switched to Python 3
-* Compilable with newer MSP430 GCC (9.3.1)
-* Removed Makefile in favor of CMake
+Lineage: openchronos → openchronos-ng →
+[BenjaminSoelberg/openchronos-ng-elf](https://github.com/BenjaminSoelberg/openchronos-ng-elf)
+(MSP430 GCC / ELF) → [ra1fh/openchronos-ng-elf](https://github.com/ra1fh/openchronos-ng-elf)
+(Python 3, CMake, altimeter) → this fork.
 
-Further changes of this fork (radio flashing with Python 3 and distribution
-toolchains, time set when flashing, backlight in menus, relative altimeter,
-daylight saving time for Ukraine, one firmware for the white and the
-black PCB)
-are documented in [docs/features/](docs/features/README.md) (user manual:
-[English](docs/manual/chronos-manual.en.pdf),
-[Ukrainian](docs/manual/chronos-manual.uk.pdf)); ideas for
-future work are in [docs/ideas/](docs/ideas/).
 
-INTRODUCTION
-============
+What this fork adds
+-------------------
 
-Modular opensource firmware for the TI eZ430 Chronos.
+**Hardware**
 
-openchronos-ng is a major rework of openchronos. Compared to openchronos it has the following features:
+* One firmware for the **white PCB** (Bosch BMP085, BMA250) and the
+  **black PCB** (VTI SCP1000, CMA3000): the sensors are found at start.
+  Developed on a white PCB watch; the black PCB support is written from
+  the datasheets and TI's firmware and has not been tested on a watch yet.
 
-* system message bus for system<->module communication.
-* hardware RTC timekeeping (no more clock inaccuracy).
-* rework of timer and ports drivers.
-* implementation of a module system (drop in applications).
-* rework of the display routines.
-* rework of the menu system.
+**Time**
 
-The firmware code is also conceptually simpler and smaller which leaves room for more modules (applications).
+* Time set from the computer on every radio flashing.
+* The clock keeps running through unexpected resets (brownout, watchdog):
+  the BOOT screen only waits after a battery change, flashing or RESET.
+* Clock correction in ppm for the crystal of each watch.
+* Daylight saving time with selectable rule zones and switch hours.
+* Date and time set in their own menu entry, 12/24 h, a third clock
+  screen with the days until the new year.
 
-INSTALLATION
-============
+**Modules**
 
-Prerequisites
--------------
+* **ALARM** — one alarm on chosen days of the week, kept in flash across
+  resets, battery changes and flashing.
+* **EVENT** — reminders of birthdays and other events from a text file,
+  a melody per event (RTTTL), snooze, a heart on the clock.
+* **LEVEL** — spirit level in mm/m on both axes with calibration.
+* **BATT** — charge, days left and voltage under load; warning on the clock.
+* **ALTI** — relative altimeter and air pressure, running in the
+  background with arrows on the clock; **METEO** — pressure and temperature.
+* **Silent mode** (long ✱ on the clock): alarms blink the backlight instead.
 
-* [TI MSP430 GCC](https://www.ti.com/tool/MSP430-GCC-OPENSOURCE)
-* git
-* mspdebug
-* python 3
-* python-urwid
-* python-pyserial (for wireless flashing)
-* srecord (optional, a python fallback is used if srec_cat is not found)
+**Radio (RADIO menu)** — with the kit's USB dongle and its stock firmware,
+over the radio flashing protocol (~1 KB, default) or TI's SimpliciTI:
 
-Compilation
------------
+* **SYNC** — time and the event list from the computer in under a second.
+* **INFO** — the last three messages from the computer or from devices
+  with their own 868 MHz radio, with an optional check every 5 minutes.
+* **RANGE** — range test with RSSI and the share of answered packets.
+* **CTRL** — a remote for devices with three transmit power levels and
+  quick access from the clock screen.
+* **CLICK** — the watch as a key remote for the computer (SimpliciTI).
+* **JAM** — detector of radio jammers on the LTE 800, GSM 900, 868 and
+  433 MHz bands, no dongle needed.
 
-* ```MSP430_TI=/opt/msp430-ti/ cmake .``` (or ```MSP430_TI=/usr cmake .``` for a distribution packaged msp430-elf-gcc)
-* ```make config```
-* ```make```
+**Interface**
 
-Flashing the watch using USB FET
---------------------------------
+* ✱ returns to the clock from any module; the menu opens at the module
+  used last; the selected menu entry blinks its icon.
+* ▲▼ show when UP/DOWN do something; DOWN is "next" in every list.
+* Backlight stays on while you are away from the clock screen.
 
-1) Connect the internal watch module to the USB FET module
+**Building and tools**
 
-2) Reset the watch: menu → RESET → # (NUM), or reinsert the battery
+* Builds with TI's MSP430 GCC or a distribution's `msp430-elf-gcc`.
+* `contrib/ChronosTool.py` in Python 3: radio flashing, SYNC, INFO,
+  RANGE, CLICK.
+* The git commit of the firmware on the watch (GIT), updated on every build.
+* Diagnostic debug modules (reset log, CPU awake time, LCD symbols,
+  radio protocol tests) in their own DEBUG menu, off by default.
 
-3) Program it using mspdebug
+Feature notes for developers are in [docs/features/](docs/features/README.md).
+
+
+Building
+--------
+
+Prerequisites:
+
+* [TI MSP430 GCC](https://www.ti.com/tool/MSP430-GCC-OPENSOURCE) or a
+  distribution package (`msp430-elf-gcc`, `msp430-elf-mcu`)
+* git, cmake, make
+* python 3 with `urwid` (`make config`) and `pyserial` (radio flashing)
+* mspdebug (only for flashing with the USB FET)
+* srecord (optional, a Python fallback is used if `srec_cat` is missing)
+
 ```
-make usb-install
-```
-4) Disconnect the watch module and the watch should display BOOT<br>
-
-5) Press any button except DOWN and you should be up and running the new firmware
-
-*Please note that this method is slow but very useful if flashing over wireless fails.*
-
-Flashing the firmware using wireless (RFBSL)
-------------------------------------
-
-1) Connect the USB CC11x1 module
-
-2) Reset the watch: menu → RESET → # (NUM), or reinsert the battery
-
-3) Program it using ChronosTool.py (repeat this step if it fails; access to
-the dongle needs the `uucp`/`dialout` group, not sudo)<br>
-```
-make radio-install
+MSP430_TI=/opt/msp430-ti cmake .      # TI's toolchain
+MSP430_TI=/usr cmake .                # a distribution's toolchain
+make config                           # choose modules and settings
+make
 ```
 
-4) Press Enter
+`make config` writes `config.h`. The flash holds 32 KB: the link prints
+the ROM use and stops if too many modules are on. Events for EVENT go into
+`events.txt` (format: [events.example.txt](events.example.txt)).
 
-5) Enter RFBSL by pressing the DOWN button on the watch
 
-6) Press any button except DOWN and you should be up and running the new firmware.
+Flashing
+--------
 
-The watch is set to the
-computer's local date and time on the first boot after flashing, see
-[docs/features/time-on-flash.md](docs/features/time-on-flash.md).
+**Over radio** with the kit's USB dongle (access to `/dev/ttyACM0` needs
+the `uucp` or `dialout` group, not sudo):
 
-Side effect (not a separate feature): holding DOWN while pressing # on the
-RESET menu entry reboots straight into RFBSL, because the boot code sees
-DOWN still held.
+1. `make radio-install`, press Enter.
+2. On the watch: menu → RESET → #, then DOWN on the BOOT screen
+   (or reinsert the battery and press DOWN on BOOT).
+3. Wait for `Done!` (~30 s), then press any button except DOWN.
 
-Boot Menu
----------
+The watch gets the computer's date and time. If the transfer breaks off,
+the display stays dark: run `make radio-install` again without touching
+the watch.
 
-In openchronos-ng, the watch no longer boots directly into the clock
+**With the USB FET** (slower, works when radio flashing does not):
+connect the watch module, reset it, `make usb-install`, disconnect, then
+any button except DOWN on the BOOT screen.
+
+**The BOOT screen** appears after RESET, a battery change or flashing:
+DOWN enters the radio flash updater (RFBSL), any other button starts the
 firmware.
 
-To enter the BOOT menu you can either:
-* Use the Reset menu
-* Reinsert the battery
 
-If the display shows BOOT you have successfully reset the watch and
-are now in the boot menu. Press the DOWN button to enter the wireless
-flash updater (RFBSL). Any other button will run the watch firmware.
+On the computer
+---------------
 
-After an unexpected reset (e.g. a brownout) the watch does not wait on
-BOOT but shows the clock right away with the time kept, see
-[docs/features/boot-after-reset.md](docs/features/boot-after-reset.md).
+```
+python3 contrib/ChronosTool.py sync [events.txt]   # time and events (RADIO › SYNC)
+python3 contrib/ChronosTool.py info                # messages from info.txt (RADIO › INFO)
+python3 contrib/ChronosTool.py range               # range test (RADIO › RANGE)
+python3 contrib/ChronosTool.py click               # key remote (RADIO › CLICK, SimpliciTI)
+python3 tools/manual.py                            # rebuild the user manual PDFs
+```
+
+
+Licence and credits
+-------------------
+
+GPL version 3 ([LICENSE](LICENSE)); parts from Texas Instruments under
+their licence ([LICENSE-TI](LICENSE-TI)). The copyright notices of the
+original authors of openchronos, openchronos-ng and openchronos-ng-elf
+are kept in the source files.
+
 
 Useful links
--------------
+------------
 
-* [CC430F6138 Technical Documents](https://www.ti.com/product/CC430F6137)
-* [eZ430 Chronos wiki (Wayback Machine)](https://web.archive.org/web/20201112020336/https://processors.wiki.ti.com/index.php/EZ430-Chronos)
-* [MSP430™ Programming With the Bootloader (Wayback Machine)](https://web.archive.org/web/20160527090555/http://www.ti.com/lit/ug/slau319l/slau319l.pdf)
-* [MSP430™ Programming With the JTAG Interface (Wayback Machine)](https://web.archive.org/web/20161130144328/http://www.ti.com/lit/ug/slau320x/slau320x.pdf)
+* [CC430F6137 technical documents](https://www.ti.com/product/CC430F6137)
+* [eZ430-Chronos user's guide (SLAU292)](https://www.ti.com/lit/slau292)
+* [eZ430-Chronos wiki (Wayback Machine)](https://web.archive.org/web/20201112020336/https://processors.wiki.ti.com/index.php/EZ430-Chronos)
+* [MSP430 programming with the bootloader (Wayback Machine)](https://web.archive.org/web/20160527090555/http://www.ti.com/lit/ug/slau319l/slau319l.pdf)
+* [MSP430 programming with the JTAG interface (Wayback Machine)](https://web.archive.org/web/20161130144328/http://www.ti.com/lit/ug/slau320x/slau320x.pdf)
