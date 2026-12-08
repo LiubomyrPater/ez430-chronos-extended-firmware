@@ -5,9 +5,8 @@ for the case `models/programmer_case.py` are in `common.PROGRAMMER`.
 
 Sources: the PCB drawing "eZ430-RF, USB Debugger, PCB Components Layout"
 in TI **SLAU227** (eZ430-RF2500 Development Tool User's Guide, page 16;
-same board, marked MSP-eZ430U Rev2.0), and photos of the user's board
-(`ez430u-top.jpg`, `ez430u-bottom.jpg`, `ez430u-side.jpg`, reduced copies;
-the originals were deleted 2026-10-11).
+same board, marked MSP-eZ430U Rev2.0), photos of the user's board (removed
+2026-12-08, kept in the git history before that) and caliper measurements.
 
 The drawing has no usable dimension text ("PCB dimension 1?x3?mm", the
 bitmap is too coarse). Scale from J1: 6 contacts at 1.27 mm pitch; with it
@@ -48,7 +47,7 @@ Hole diameter ~1.0 mm (!), pads ~1.5 mm.
 
 ## Watch module on J1
 
-Photos `ez430u-watch-top.jpg`, `ez430u-watch-side.jpg`: the watch module
+From photos (removed 2026-12-08): the watch module
 plugs onto J1 in line with the PCB. Two black guide arms of its frame slide
 over the **top of the PCB on both sides of J1**, about 5.5 mm deep, near the
 long edges (|y| ≈ 7–9 mm), not higher than the chips on the PCB (user,

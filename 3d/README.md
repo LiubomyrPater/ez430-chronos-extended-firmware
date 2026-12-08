@@ -14,7 +14,7 @@ done by whoever prints the part.
 |---|---|
 | `models/<name>.py` | one model per file, `build()` returns a Part (or `{suffix: Part}`) |
 | `common.py` | shared print parameters: walls, clearances, fillets, measured sizes |
-| `reference/` | dimensions of the parts the models fit, with sources |
+| `reference/` | dimensions of the parts the models fit, with their sources |
 | `build.py` | exports every model to `out/<name>/`: `.step`, `.stl` and a `.jpg` preview per part |
 | `tools/render.py` | offscreen PNG render of an STL/STEP (VTK) |
 | `out/` | generated files, not in git |
