@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # encoding: utf-8
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 #
 # Write the current git revision for the githash module into a header.
 # Runs on every build; the file is only rewritten when the revision changes,

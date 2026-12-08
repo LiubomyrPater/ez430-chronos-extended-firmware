@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Build the user manual: docs/manual/manual.<lang>.html ->
 docs/manual/chronos-manual.<lang>.pdf, for every language there (uk, en).
 

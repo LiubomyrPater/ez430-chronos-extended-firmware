@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # encoding: utf-8
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 #
 # Convert an Intel HEX file to TI-TXT format, as used by ChronosTool.py.
 # Fallback for systems where srecord's srec_cat is not available.

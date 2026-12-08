@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Build the 3D models in models/ to STEP, STL and a JPEG preview.
 
 Every models/<name>.py defines build() returning a build123d Part, or a dict

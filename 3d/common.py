@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Shared design parameters for 3D printed parts (millimetres).
 
 Slicing is not part of this repository; these values only shape the models.

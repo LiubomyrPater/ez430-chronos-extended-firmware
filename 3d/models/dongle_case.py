@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Snap-fit case for the eZ430-Chronos RF access point (USB dongle, white PCB).
 
 Two parts: a bottom tray holding the PCB and a lid. Detent bumps on the

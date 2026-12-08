@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # encoding: utf-8
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 #
 # Generate modules/altitude.h: altitude over pressure lookup table for the
 # altitude module (ISA standard atmosphere, sea level pressure 1013.25 hPa).

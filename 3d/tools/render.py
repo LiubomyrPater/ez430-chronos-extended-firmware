@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Render an STL/STEP file to a PNG (isometric view + edges), offscreen.
 
 usage: render.py model.stl|model.step out.png [--view iso|front|top|right] [--size 1000x800]

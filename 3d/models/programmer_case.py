@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LiubomyrPater
 """Case for the eZ430 USB debugging interface MSP-eZ430U (programmer).
 
 Three parts: a tray holding the PCB, a lid with snap detents (as
