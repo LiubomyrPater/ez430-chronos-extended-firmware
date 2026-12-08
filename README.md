@@ -49,7 +49,8 @@ What this fork adds
 * **Silent mode** (long ✱ on the clock): alarms blink the backlight instead.
 
 **Radio (RADIO menu)** — with the kit's USB dongle and its stock firmware,
-over the radio flashing protocol (~1 KB, default) or TI's SimpliciTI:
+over the radio flashing protocol (~1 KB, default) or TI's SimpliciTI (not
+included because of its licence, add it yourself: [docs/simpliciti.md](docs/simpliciti.md)):
 
 * **SYNC** — time and the event list from the computer in under a second.
 * **INFO** — the last three messages from the computer or from devices
@@ -142,13 +143,23 @@ python3 tools/manual.py                            # rebuild the user manual PDF
 ```
 
 
-Licence and credits
--------------------
+Licences and credits
+--------------------
 
-GPL version 3 ([LICENSE](LICENSE)); parts from Texas Instruments under
-their licence ([LICENSE-TI](LICENSE-TI)). The copyright notices of the
-original authors of openchronos, openchronos-ng and openchronos-ng-elf
-are kept in the source files.
+* The firmware, the tools, the 3D models and the user manual: **GPL
+  version 3 or later** ([LICENSE](LICENSE)). New files carry a GPL header
+  or an `SPDX-License-Identifier: GPL-3.0-or-later` line.
+* Drivers and code from Texas Instruments keep their BSD-style notice
+  ([LICENSE-TI](LICENSE-TI)), which allows redistribution with the
+  notice kept.
+* **SimpliciTI**, TI's radio network stack, is under TI's own licence,
+  not compatible with the GPL, and is therefore **not included**; it is
+  only needed for the optional SimpliciTI radio protocol, see
+  [docs/simpliciti.md](docs/simpliciti.md). The default firmware contains
+  no SimpliciTI code.
+* The melodies (`melodies/`) are public domain tunes.
+* The copyright notices of the original authors of openchronos,
+  openchronos-ng and openchronos-ng-elf are kept in the source files.
 
 
 Useful links

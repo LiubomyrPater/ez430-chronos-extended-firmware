@@ -80,23 +80,6 @@ set(source_files
     drivers/rflink.c
     drivers/wbsl.c
 
-    # SimpliciTI (TI's network stack, end device), used by the SYNC and
-    # RADIO modules; removed by the linker when they are off
-    simpliciti/Components/bsp/bsp.c
-    simpliciti/Components/mrfi/mrfi.c
-    simpliciti/Components/nwk/nwk.c
-    simpliciti/Components/nwk/nwk_api.c
-    simpliciti/Components/nwk/nwk_frame.c
-    simpliciti/Components/nwk/nwk_globals.c
-    simpliciti/Components/nwk/nwk_QMgmt.c
-    simpliciti/Components/nwk_applications/nwk_freq.c
-    simpliciti/Components/nwk_applications/nwk_ioctl.c
-    simpliciti/Components/nwk_applications/nwk_join.c
-    simpliciti/Components/nwk_applications/nwk_link.c
-    simpliciti/Components/nwk_applications/nwk_mgmt.c
-    simpliciti/Components/nwk_applications/nwk_ping.c
-    simpliciti/Components/nwk_applications/nwk_security.c
-
     # debug modules (make config: Debug), compiled to nothing when off
     modules/acctest.c
     modules/buzztest.c
@@ -112,19 +95,41 @@ add_executable(${openchronos_binary_filename} ${source_files})
 target_include_directories(${openchronos_binary_filename} PRIVATE
     . ${CMAKE_CURRENT_BINARY_DIR})
 
-# SimpliciTI: 868 MHz band and the CC430 radio; the rest of the
-# configuration (end device, one link) is in
-# simpliciti/Applications/configuration/smpl_*config.h
-target_include_directories(${openchronos_binary_filename} PRIVATE
-    simpliciti
-    simpliciti/Components/bsp
-    simpliciti/Components/bsp/drivers
-    simpliciti/Components/bsp/boards/CC430EM
-    simpliciti/Components/mrfi
-    simpliciti/Components/nwk
-    simpliciti/Components/nwk_applications)
-target_compile_definitions(${openchronos_binary_filename} PRIVATE
-    MRFI_CC430 ISM_EU)
+# SimpliciTI: TI's network stack (end device) under TI's own licence, not
+# GPL. Only the SimpliciTI set of radio functions uses it (make config);
+# the default radio flashing protocol does not. Built when simpliciti/ is
+# there; the public repository does not carry it (docs/simpliciti.md).
+# 868 MHz band and the CC430 radio; the rest of the configuration (end
+# device, one link) is in simpliciti/Applications/configuration/smpl_*config.h
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/simpliciti/Components/nwk/nwk.c)
+  target_sources(${openchronos_binary_filename} PRIVATE
+      simpliciti/Components/bsp/bsp.c
+      simpliciti/Components/mrfi/mrfi.c
+      simpliciti/Components/nwk/nwk.c
+      simpliciti/Components/nwk/nwk_api.c
+      simpliciti/Components/nwk/nwk_frame.c
+      simpliciti/Components/nwk/nwk_globals.c
+      simpliciti/Components/nwk/nwk_QMgmt.c
+      simpliciti/Components/nwk_applications/nwk_freq.c
+      simpliciti/Components/nwk_applications/nwk_ioctl.c
+      simpliciti/Components/nwk_applications/nwk_join.c
+      simpliciti/Components/nwk_applications/nwk_link.c
+      simpliciti/Components/nwk_applications/nwk_mgmt.c
+      simpliciti/Components/nwk_applications/nwk_ping.c
+      simpliciti/Components/nwk_applications/nwk_security.c
+  )
+  target_include_directories(${openchronos_binary_filename} PRIVATE
+      simpliciti
+      simpliciti/Components/bsp
+      simpliciti/Components/bsp/drivers
+      simpliciti/Components/bsp/boards/CC430EM
+      simpliciti/Components/mrfi
+      simpliciti/Components/nwk
+      simpliciti/Components/nwk_applications)
+  # READ_SR: the old mspgcc macro the stack uses, not in msp430-elf-gcc
+  target_compile_definitions(${openchronos_binary_filename} PRIVATE
+      MRFI_CC430 ISM_EU "READ_SR=__get_SR_register()")
+endif()
 target_link_libraries(${openchronos_binary_filename} m)
 
 # flash_time block of boot.c (time set when flashing) at the top of flash,

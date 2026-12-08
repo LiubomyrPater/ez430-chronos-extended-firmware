@@ -29,6 +29,12 @@
 /* SimpliciTI is built in for the SimpliciTI set of radio functions */
 #ifdef RADIO_SET_SMPL
 #define USE_SIMPLICITI
+/* TI's stack is not part of every copy of this firmware (TI's licence) */
+#if defined(__has_include)
+#if !__has_include("simpliciti.h")
+#error "SimpliciTI is not in simpliciti/: see docs/simpliciti.md, or choose the radio flashing protocol in make config"
+#endif
+#endif
 #endif
 
 /* set while the radio belongs to SimpliciTI (radio ISR forwarded) */
