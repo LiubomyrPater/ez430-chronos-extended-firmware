@@ -306,7 +306,7 @@ static uint8_t page_idle_num(void)
     box_n--;
     buzzer_off();
     if (!box_n)
-        display_chars(0, LCD_SEG_L2_4_0, "INFO", SEG_SET);
+        display_chars(0, LCD_SEG_L2_4_0, "INFO ", SEG_SET);
     page_show();
     clock_icons_changed();
     return 1;

@@ -488,7 +488,7 @@ chosen in <code>make config</code>: <b>WBSL</b> (the radio flashing protocol, th
 <ol>
 <li>Menu › <b>RADIO</b>: the function's name in line 2, <span class="k">UP</span>/<span class="k">DOWN</span> choose.
 The radio is off while choosing.</li>
-<li><span class="k">#</span> — enter and start it. Inside a function UP/DOWN are its own buttons.
+<li><span class="k">#</span> — enter and start it (INFO: the first # only opens the message box). Inside a function UP/DOWN are its own buttons.
 SimpliciTI: <code>LINK</code> first while the watch links to the dongle (up to 30 s), <code>FAIL</code> if it could not.</li>
 <li><span class="k">✱</span> — radio off, back to the clock (RADIO opens at the list again next time).
 A function also ends by itself when done, or after 10 min without a button (<code>OFF</code>).
@@ -535,8 +535,9 @@ sent over SYNC is used until the next flashing.</li>
 <ul>
 <li>The watch asks "anything for me?" and whoever has news answers: the computer through the dongle
 or (WBSL) a device with its own radio, e.g. <code>BOIL E4</code> — the boiler, error E4.</li>
-<li>The <b>last 3 messages</b> are kept. RADIO › INFO: line 1 — their number
-(<code>----</code> — none), line 2 — the oldest, scrolling when long.
+<li>The <b>last 3 messages</b> are kept. RADIO › INFO › <span class="k">#</span> opens the box
+(the radio still off): line 1 — their number (<code>----</code> — none, line 2 then shows
+<code>INFO</code>), line 2 — the oldest, scrolling when long.
 <span class="k">#</span> — read (delete) and show the next; without messages
 <span class="k">#</span> checks now (<code>FIND</code>, then the messages or <code>NONE</code>).</li>
 <li>WBSL: <b>long <span class="k">#</span></b> — background check every 5 min <code>ON</code>/<code>OFF</code>

@@ -101,7 +101,10 @@ name is in its text (`BOIL E4`, `PUMP OK`).
   INFO: line 1 their number (`----` none), line 2 the oldest, scrolling
   when longer than 5 characters; **#** deletes it (read) and shows the
   next; without messages # checks now (`FIND`, then the messages or
-  `NONE`).
+  `NONE`). The first # in INFO only opens the box (radio off), the
+  next # checks. Checked on the watch 2026-12-08 (messages from the
+  computer, background check); fixed then: after the last message was
+  read, line 2 showed `INFO` plus the last character of that message.
 - WBSL: a background check every 5 minutes (one discovery, ~0.1 s of
   radio; a session only when someone answers). **Long #** in INFO:
   ` ON` / ` OFF` (off after a reset or flashing). SimpliciTI: the computer only,
