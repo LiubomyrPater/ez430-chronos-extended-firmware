@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 LiubomyrPater -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -469,7 +471,9 @@ list sent over SYNC does not.</p>
 <h2>17. RADIO — radio functions</h2>
 <p>Functions with the kit's USB dongle (868 MHz) and other devices. All of them use one protocol,
 chosen in <code>make config</code>: <b>WBSL</b> (the radio flashing protocol, the default, ~1 KB) or
-<b>SimpliciTI</b> (TI's protocol, ~7 KB). Each function can be switched on or off on its own.</p>
+<b>SimpliciTI</b> (TI's protocol, ~7 KB). Each function can be switched on or off on its own.
+SimpliciTI is under TI's own licence and is not included in the firmware's source: whoever wants
+it adds it themselves (<code>docs/simpliciti.md</code>).</p>
 <table>
 <tr><th>Function</th><th>WBSL</th><th>SimpliciTI</th></tr>
 <tr><td>SYNC — time and events from the computer</td><td>yes, one fast session</td><td>yes</td></tr>
