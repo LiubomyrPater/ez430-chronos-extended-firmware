@@ -10,7 +10,7 @@ line 2, its icon blinks, so the modules are recognised at a glance.
 | BATT | battery |
 | EVENT | heart |
 | ALTI | unit "m" right of line 1 |
-| SYNC | broadcast arcs `(((` |
+| RADIO | all three broadcast arcs `(((` (kept, user 2026-12-07) |
 | RLOG (debug) | record |
 | others (LEVEL, RESET, SET:DT, …) | none |
 

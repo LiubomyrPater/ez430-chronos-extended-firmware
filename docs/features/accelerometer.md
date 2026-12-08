@@ -5,7 +5,7 @@ the chip is found at every start.
 
 | PCB | Chip | Checked |
 |---|---|---|
-| white (this project) | Bosch **BMA250** | on the watch since 2026-10-04 (AXYZ, LEVEL) |
+| white (this project) | Bosch **BMA250** | on the watch since 2026-10-04 (AXYZ, LEVEL); with `acc.c` on 2026-12-08: LEVEL fine after a new calibration (the zero had moved a little towards +; the BMA250 read path of `acc.c` is the same as `bmp_as.c`, so most likely sensor drift since the last calibration) |
 | black (first kit) | VTI **CMA3000-D01** | **not checked**: written on 2026-12-02 from the datasheet, TI's firmware and the Linux driver, no black PCB watch at hand |
 
 History: the BMA250 driver (`drivers/bmp_as.c`) was written for the white

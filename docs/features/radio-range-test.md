@@ -189,7 +189,8 @@ they are full without any jammer. **Out of reach**: jammers only on
   `SUS` (the supply supervisor: the CR2032 dipped under the load). The
   receiver is now idle between the 20 Hz ticks (about half the average
   current), but the peak stays. Kept as a possible function as it is
-  (user); if it is needed: wait for calibration and RSSI in low-power
+  (user); lowering the peak is not worth the effort (user, 2026-12-07),
+  it stays documented only. Ways if it were ever needed: wait for calibration and RSSI in low-power
   sleep instead of busy loops, refuse to scan (`BATT`) on a low battery
   voltage, or a fresh battery.
 
