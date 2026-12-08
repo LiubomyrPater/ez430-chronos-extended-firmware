@@ -310,10 +310,17 @@ class OpenChronosApp(object):
         walker = HelpListWalker(self, list_content)
         listbox = urwid.ListBox(walker)
         self.help_widget = urwid.Text("")
-        footer = urwid.AttrWrap(self.help_widget, 'footer')
+        # fixed height: the help text changes while the list is drawn (the
+        # focus moves to the first option), a footer that grows then made
+        # urwid stop with "rows, render mismatch"
+        footer = urwid.AttrWrap(urwid.BoxAdapter(
+            urwid.Filler(self.help_widget, valign='top'), 5), 'footer')
         frame = urwid.Frame(urwid.AttrWrap(listbox, 'body'), header=header, footer=footer)
 
-        screen = urwid.raw_display.Screen()
+        try:
+            screen = urwid.display.raw.Screen()     # urwid >= 2.4
+        except AttributeError:
+            screen = urwid.raw_display.Screen()
         palette = [
             ('header',  'white',    'dark red',     'bold'),
             ('info',    'black',    'dark cyan'),
