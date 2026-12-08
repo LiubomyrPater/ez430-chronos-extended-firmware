@@ -76,6 +76,8 @@ over the radio flashing protocol (~1 KB, default) or TI's SimpliciTI:
 * The git commit of the firmware on the watch (GIT), updated on every build.
 * Diagnostic debug modules (reset log, CPU awake time, LCD symbols,
   radio protocol tests) in their own DEBUG menu, off by default.
+* 3D printed cases for the kit's USB programmer (MSP-eZ430U) and its RF
+  access point (the USB dongle), modelled as code: [3d/](3d/README.md).
 
 Feature notes for developers are in [docs/features/](docs/features/README.md).
 
