@@ -216,6 +216,9 @@ they are full without any jammer. **Out of reach**: jammers only on
   the dongle steady again by itself.
 - 2026-10-20, SimpliciTI set: SYNC, RANGE and CLICK from the RADIO list
   (CLICK: # reloaded the browser page with F5; slides still to try).
+- 2026-12-08: the two levels (list, then inside a function; ✱ back to
+  the clock, RADIO opens at the list), INFO with the computer and the
+  background check.
 
 ## How it works
 
